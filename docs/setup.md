@@ -63,6 +63,7 @@ WSL bash 下对应：`scripts/run.sh doctor|build|models|run|smoke|stop|logs`（
 | 同上，第二次（模型已在系统内存缓存） | 25.2 s |
 | UE 5.8 无头 `import artflow` | 首次约 57 s，之后约 30 s |
 | 冒烟测试 6 项 | 全部通过 |
+| Unreal MCP（编辑器打开 ArtFlowDemo，自动在 127.0.0.1:8000 启动） | Claude Code 调 `EditorAppToolset.GetSelectedActors` 查到选中的 `Cube_Test`（StaticMeshActor_2，位于 270, 310, 50） |
 
 home（5070 Ti 16 GB，档位 mid）待在该机器上实测后补充。
 
