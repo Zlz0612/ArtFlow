@@ -40,7 +40,8 @@ def _set(ctx, prop, value, label=None):
 
 # ---------------------------------------------------------------- 尺寸
 
-@rule("TEX-001", "texture", "error", "尺寸为 2 的幂", applies_to=_T2D)
+@rule("TEX-001", "texture", "error", "尺寸为 2 的幂", applies_to=_T2D,
+      locked="非 2 的幂的贴图不能流送、生成不了完整 mip，部分平台不能压缩")
 def tex_pot(ctx):
     """非 2 的幂的贴图不能生成完整 mip、不能流送，部分平台压缩格式也不支持。"""
     if ctx.cfg.get("texture.pot_exempt_ui", True) and texture_usage(ctx) == "ui":
@@ -74,7 +75,8 @@ def _fix_max_size(ctx, issue):
 
 # ---------------------------------------------------------------- 用途相关设置
 
-@rule("TEX-003", "texture", "error", "sRGB 与用途一致", applies_to=_T2D, fix="undoable")
+@rule("TEX-003", "texture", "error", "sRGB 与用途一致", applies_to=_T2D, fix="undoable",
+      locked="数据贴图开 sRGB 会被 gamma 校正，法线、粗糙度数值全错")
 def tex_srgb(ctx):
     """颜色贴图开 sRGB；法线 / ORM / 遮罩等数据贴图必须关，否则数值被 gamma 校正，粗糙度、法线全错。"""
     usage, spec = _usage_spec(ctx)

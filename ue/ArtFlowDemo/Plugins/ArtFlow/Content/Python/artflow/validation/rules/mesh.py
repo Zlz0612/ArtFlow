@@ -272,7 +272,8 @@ def _fix_nanite(ctx, issue):
     return "开启 Nanite"
 
 
-@rule("MESH-012", "mesh", "error", "Nanite 网格不使用半透明材质", applies_to=_SM)
+@rule("MESH-012", "mesh", "error", "Nanite 网格不使用半透明材质", applies_to=_SM,
+      locked="Nanite 不支持半透明，运行时这部分不会按预期渲染")
 def mesh_nanite_translucent(ctx):
     """Nanite 不支持半透明，这些材质槽会退回 fallback 网格或渲染异常。"""
     mesh = ctx.obj

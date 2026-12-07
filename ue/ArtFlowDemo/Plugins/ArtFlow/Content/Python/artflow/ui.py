@@ -11,6 +11,7 @@ EUW_ArtFlow_Validator 需要的控件（名字必须一致，类型见括号）�
     BtnFix (Button)                    修复勾选的问题
     CbIrreversible (CheckBox)          允许不可撤销的修复（重命名 / 删空目录 / 修 Redirector）
     BtnOpenReport (Button)             用浏览器打开 HTML 报告
+    BtnRules (Button，可选)             打开「规则设置」面板（artflow/ui_settings.py）
     SummaryText (TextBlock)            扫描 / 修复结果摘要
     IssueList (ScrollBox / VerticalBox) 问题列表容器（行由 Python 动态生成）
 """
@@ -34,30 +35,40 @@ def _log(msg: str) -> None:
 
 # ======================================================================== 面板
 
-def open_panel():
-    """打开 EUW 面板并完成事件绑定。EUW 资产不存在时给出提示（见 docs/validation.md 的搭建说明）。"""
-    bp = unreal.load_asset(PANEL_ASSET)
+def spawn_panel(asset_path: str):
+    """以编辑器标签页打开 EUW，返回控件实例。资产不存在时返回 None 并提示。"""
+    bp = unreal.load_asset(asset_path)
     if bp is None:
-        unreal.log_warning(f"[ArtFlow] 找不到 {PANEL_ASSET}，请按 docs/validation.md 搭建面板；"
+        unreal.log_warning(f"[ArtFlow] 找不到 {asset_path}，请按 docs/validation.md 搭建面板；"
                            "也可以先用 Tools > ArtFlow 菜单里的扫描命令")
         return None
     sub = unreal.get_editor_subsystem(unreal.EditorUtilitySubsystem)
     if isinstance(bp, unreal.EditorUtilityWidgetBlueprint):   # 手动在 Content Browser 里建的 EUW
         widget = sub.spawn_and_register_tab(bp)
     else:   # 由 Unreal MCP（UMGToolSet）建的是「父类为 EditorUtilityWidget 的普通 Widget Blueprint」
-        widget = sub.spawn_and_register_tab_generated_class(
-            unreal.EditorAssetLibrary.load_blueprint_class(PANEL_ASSET))
+        widget = sub.spawn_and_register_tab_generated_class(unreal.EditorAssetLibrary.load_blueprint_class(asset_path))
     if widget is None:
-        raise RuntimeError("打开面板失败")
+        raise RuntimeError(f"打开面板失败：{asset_path}")
+    return widget
+
+
+def open_panel():
+    """打开规范检查面板并完成事件绑定。"""
+    widget = spawn_panel(PANEL_ASSET)
+    if widget is None:
+        return None
     bind(widget)
     return widget
 
 
-def _w(widget, name):
+def find_child(widget, name):
     child = widget.get_editor_property(name) if _has_prop(widget, name) else None
     if child is None:
-        raise LookupError(f"面板缺少控件 {name}（名字需与 artflow/ui.py 顶部说明一致，并勾选 Is Variable）")
+        raise LookupError(f"面板缺少控件 {name}（名字需与面板脚本顶部说明一致，并勾选 Is Variable）")
     return child
+
+
+_w = find_child
 
 
 def _has_prop(obj, name) -> bool:
@@ -79,7 +90,12 @@ def bind(widget) -> None:
     _w(widget, "BtnSelectAll").on_clicked.add_callable(on_select_all)
     _w(widget, "BtnFix").on_clicked.add_callable(on_fix)
     _w(widget, "BtnOpenReport").on_clicked.add_callable(on_open_report)
-    _set_summary("选择目录后点「扫描」。")
+    if _has_prop(widget, "BtnRules") and widget.get_editor_property("BtnRules") is not None:
+        _w(widget, "BtnRules").on_clicked.add_callable(on_open_rules)
+    from . import ui_style
+
+    ui_style.style_tree(ui_style.root_of(_w(widget, "IssueList")))
+    _set_summary("选择目录后点「扫描」。" + _personal_note())
 
 
 def _set_summary(text: str) -> None:
@@ -113,7 +129,8 @@ def on_scan() -> None:
     c = result.counts()
     fixable = sum(1 for i in result.issues if i.fixable)
     _set_summary(f"{result.asset_count} 个资产 / {result.folder_count} 个目录 · Error {c['error']} · "
-                 f"Warning {c['warning']} · Info {c['info']} · 可修复 {fixable} · 耗时 {result.duration_s:.1f}s")
+                 f"Warning {c['warning']} · Info {c['info']} · 可修复 {fixable} · 耗时 {result.duration_s:.1f}s"
+                 + _personal_note())
 
 
 def on_select_all() -> None:
@@ -139,6 +156,22 @@ def on_fix() -> None:
         msg += "。Ctrl+Z 可撤销本次修复"
     on_scan()   # 复检并刷新列表
     _set_summary(msg + "\n" + str(_w(_STATE["widget"], "SummaryText").get_text()))
+
+
+def _personal_note() -> str:
+    """当前生效配置里有个人设置时给出提示，避免「我这里查出来和别人不一样」说不清。"""
+    from .validation.config import load_config
+
+    cfg = load_config()
+    if not cfg.user_data:
+        return ""
+    return "\n（正在使用你的个人规则设置；在「规则设置」里可以查看或恢复默认）"
+
+
+def on_open_rules() -> None:
+    from . import ui_settings
+
+    ui_settings.open_panel()
 
 
 def on_open_report() -> None:
@@ -184,6 +217,9 @@ def _fill_list(issues) -> None:
         row.add_child(text)
         container.add_child(row)
         _STATE["rows"].append({"issue": issue, "check": check})
+    from . import ui_style
+
+    ui_style.style_tree(container)
 
 
 # ======================================================================== Tools 菜单
@@ -197,6 +233,7 @@ def register_menus() -> None:
     main.add_section(section, unreal.Text("ArtFlow"))
     entries = [
         ("ArtFlowValidatorPanel", "ArtFlow：规范检查面板", "import artflow.ui as u; u.open_panel()"),
+        ("ArtFlowRulesPanel", "ArtFlow：规则设置（个人）", "import artflow.ui_settings as s; s.open_panel()"),
         ("ArtFlowScanContent", "ArtFlow：扫描 /Game/ArtFlow 并打开报告",
          "from artflow import validation as v; v.scan_and_report(['/Game/ArtFlow'], open_report=True)"),
         ("ArtFlowValidationSelftest", "ArtFlow：规范检查回归测试（会重建测试资产）",

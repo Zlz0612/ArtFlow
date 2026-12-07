@@ -164,7 +164,8 @@ def mat_instructions(ctx):
         yield f"像素着色器 {n} 条指令，超过预算 {limit}", {"instructions": n}
 
 
-@rule("MAT-007", "material", "warning", "采样器数量不超上限", applies_to=_M, on_save=False)
+@rule("MAT-007", "material", "error", "采样器数量不超上限", applies_to=_M, on_save=False,
+      locked="超过 16 个采样器时着色器在 DX11 / SM5 上直接编译失败")
 def mat_samplers(ctx):
     """超过 16 个采样器在 DX11 / 部分移动平台上直接编译失败（除非改用共享采样器）。"""
     limit = int(ctx.cfg.get("material.max_samplers", 16))

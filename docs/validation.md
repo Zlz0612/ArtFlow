@@ -1,8 +1,8 @@
 # P1 资产规范检查（validation）
 
 > 代码：`ue/ArtFlowDemo/Plugins/ArtFlow/Content/Python/artflow/validation/`
-> 配置：`validation/config/default_rules.yaml`，项目覆盖 `Config/ArtFlow/validation.yaml`（或环境变量 `ARTFLOW_VALIDATION_CONFIG`）
-> 面板：`/ArtFlow/UI/EUW_ArtFlow_Validator`，菜单 **Tools > ArtFlow**
+> 配置（三层，后者覆盖前者）：内置默认 `validation/config/default_rules.yaml` → 项目设置 `Config/ArtFlow/validation.yaml`（可选，TA 维护并提交；或环境变量 `ARTFLOW_VALIDATION_CONFIG`）→ 个人设置 `Saved/ArtFlow/Settings/validation.user.yaml`（「规则设置」面板生成，只在本机生效，不提交；或环境变量 `ARTFLOW_VALIDATION_USER_CONFIG`）
+> 面板：规范检查 `/ArtFlow/UI/EUW_ArtFlow_Validator`、规则设置 `/ArtFlow/UI/EUW_ArtFlow_Rules`，菜单 **Tools > ArtFlow**
 
 ## 1. 解决美术的什么问题
 
@@ -30,10 +30,13 @@
 | 回归测试自己生成「故意不合规」资产，每个资产在 metadata 里写预期命中的规则 | 手工准备一套测试资产提交到仓库 | 生成脚本就是规则的「可执行说明书」。断言是「预期集合 == 实际集合」：漏检和误报都会失败，加规则时必须同时加用例。 |
 | Data Validation：Python 子类化 `EditorValidatorBase`，运行时注册 | C++ Validator | 不用编译。只跑 `on_save=True` 的规则：材质编译统计、引用链遍历这些慢规则不在保存时跑；目录也只限 `/Game/ArtFlow`，不影响美术日常保存的手感。 |
 | 面板：EUW 只放按名字约定的控件，逻辑都在 `artflow/ui.py` | 在蓝图里写逻辑 | UI 薄，可以随时重建。EUW 是通过 Unreal MCP（UMGToolSet）自动创建的。 |
+| 个人设置：独立的「规则设置」面板，写 `Saved/` 下的个人文件，只存与项目默认不同的项 | 让美术直接改 YAML；用 UE 的 Editor Preferences / DeveloperSettings；个人设置也提交 | 美术不该碰 YAML 缩进和点路径。面板只暴露 24 个常用阈值（中文名 + 单位 + 输入校验：整数、范围、2 的幂、上下限不能颠倒），非法输入不能保存。只存差异，所以 TA 之后改了项目默认，没被个人改过的项会自动跟上。放 `Saved/` 天然不进版本控制，个人放宽不会影响别人；扫描摘要会提示「正在使用你的个人规则设置」，避免「我这里查出来和你不一样」说不清。DeveloperSettings 要写 C++，而且是 ini，同样不直观。 |
+| 锁定规则（5 条）：个人设置不能关、不能降级 | 全部可配 | 丢失引用、非 2 的幂、sRGB 错误、Nanite + 半透明、采样器超限这几条一旦放过就会在打包或运行时出错，不是「风格偏好」。锁定在规则代码里声明（`@rule(..., locked="原因")`），引擎计算严重度时直接忽略配置，面板上显示为灰色并在提示里写原因。项目设置也改不了，真要改得改代码、走评审。 |
+| 设置面板的数据模型（`validation/settings.py`）不依赖 `unreal` | 逻辑写在 UI 回调里 | 校验、差异计算、写文件都在纯 Python 里，有 12 个单元测试；UI 只负责把模型画出来。 |
 
-### 规则清单（51 条：error 24 / warning 22 / info 5；可撤销修复 19、不可撤销修复 5）
+### 规则清单（51 条：error 25 / warning 21 / info 5；锁定 5；可撤销修复 19、不可撤销修复 5）
 
-阈值见 `default_rules.yaml`。`rules:` 段可以按 id 关闭规则或改严重度，例如 `rules: {TEX-011: {enabled: false}, MESH-013: {severity: error}}`。
+阈值见 `default_rules.yaml`。`rules:` 段可以按 id 关闭规则或改严重度，例如 `rules: {TEX-011: {enabled: false}, MESH-013: {severity: error}}`。🔒 表示锁定规则：任何配置都不能关闭或改严重度。
 
 | ID | 类别 | 严重度 | 检查内容 | 适用 | 自动修复 | 保存时检查 |
 |---|---|---|---|---|---|---|
@@ -48,12 +51,12 @@
 | DIR-003 | directory | info | 没有空文件夹 | __folder__ | 不可撤销 | 是 |
 | DIR-004 | directory | error | 正式资产不引用 Developers 目录 | * | — | 是 |
 | DIR-005 | directory | error | 目录名只含 [A-Za-z0-9_] | __folder__ | — | 是 |
-| GEN-001 | general | error | 没有丢失的硬引用 | * | — | 是 |
+| GEN-001 | general | error | 没有丢失的硬引用 🔒 | * | — | 是 |
 | GEN-002 | general | warning | Generated 资产带齐 metadata | * | — | 是 |
 | GEN-003 | general | info | 导入源文件仍可找到 | Texture2D, StaticMesh, SkeletalMesh, AnimSequence | — | 是 |
-| TEX-001 | texture | error | 尺寸为 2 的幂 | Texture2D | — | 是 |
+| TEX-001 | texture | error | 尺寸为 2 的幂 🔒 | Texture2D | — | 是 |
 | TEX-002 | texture | error | 尺寸不超过分档上限 | Texture2D | 可撤销 | 是 |
-| TEX-003 | texture | error | sRGB 与用途一致 | Texture2D | 可撤销 | 是 |
+| TEX-003 | texture | error | sRGB 与用途一致 🔒 | Texture2D | 可撤销 | 是 |
 | TEX-004 | texture | error | 压缩格式与用途一致 | Texture2D | 可撤销 | 是 |
 | TEX-005 | texture | error | 法线贴图绿通道约定（DirectX / OpenGL） | Texture2D | 可撤销 | 是 |
 | TEX-006 | texture | warning | Texture Group 与用途一致 | Texture2D | 可撤销 | 是 |
@@ -73,7 +76,7 @@
 | MESH-009 | mesh | warning | 光照贴图分辨率合理 | StaticMesh | 可撤销 | 是 |
 | MESH-010 | mesh | info | UV 通道数不过多 | StaticMesh | 不可撤销 | 是 |
 | MESH-011 | mesh | warning | 高面数不透明网格开启 Nanite | StaticMesh | 可撤销 | 是 |
-| MESH-012 | mesh | error | Nanite 网格不使用半透明材质 | StaticMesh | — | 是 |
+| MESH-012 | mesh | error | Nanite 网格不使用半透明材质 🔒 | StaticMesh | — | 是 |
 | MESH-013 | mesh | warning | Pivot 在底部中心 | StaticMesh | — | 是 |
 | MESH-014 | mesh | error | 尺度合理（抓单位错误） | StaticMesh | — | 是 |
 | MESH-015 | mesh | warning | 材质槽数量不过多 | StaticMesh | — | 是 |
@@ -85,7 +88,7 @@
 | MAT-004 | material | error | 标量参数在合理范围内 | MaterialInstanceConstant | 可撤销 | 是 |
 | MAT-005 | material | error | 贴图参数与贴图用途匹配 | MaterialInstanceConstant | — | 是 |
 | MAT-006 | material | warning | 像素着色器指令数不超预算 | Material | — | 否 |
-| MAT-007 | material | warning | 采样器数量不超上限 | Material | — | 否 |
+| MAT-007 | material | error | 采样器数量不超上限 🔒 | Material | — | 否 |
 | MAT-008 | material | warning | 半透明母版只放在 VFX 目录 | Material | — | 是 |
 | MAT-009 | material | error | 母版 Usage 标记齐全 | Material | 可撤销 | 否 |
 
@@ -108,6 +111,13 @@
 2. 点「扫描」：列表按严重度着色，同时生成报告。
 3. 勾选要修复的问题，或点「全选可修复」。
 4. 点「修复勾选」：修复后自动复检，Ctrl+Z 撤销。
+
+**规则设置（个人）**（规范检查面板上的「规则设置」按钮，或 Tools > ArtFlow > 规则设置（个人））：
+1. 顶部可以按编号 / 名称搜索、按类别筛选、只看改过的规则。
+2. 每条规则一行：勾选框开关、下拉框改严重度（错误 / 警告 / 提示）、「恢复默认」。规则下面缩进的是它的阈值，改完按回车或切走焦点生效。
+3. 改过的项显示为橙色，旁边写「项目默认 X」；输入不合法时显示红色原因，此时不能保存。
+4. 「保存」写个人设置文件，下次扫描生效；「放弃修改」回到上次保存；「全部恢复默认」后保存会删除个人设置文件；「打开设置文件夹」打开 `Saved/ArtFlow/Settings/`。
+5. 锁定规则显示为灰色、控件不可用，鼠标悬停能看到锁定原因。
 
 **Python**（编辑器 Output Log 的 Python 模式，或 `scripts/ue_exec.py`）：
 
@@ -157,6 +167,8 @@ v.fix_last(dry_run=False, allow_irreversible=True)               # 连同重命�
 | 回归测试总耗时 | 约 43 s，大部分时间花在导入贴图、构建网格和编译材质上 |
 | 保存时检查 | `is_asset_valid(..., SAVE)`：不合规贴图返回 INVALID 并列出 TEX-003 / TEX-004，合规贴图返回 VALID |
 | 面板 | 在编辑器里打开、绑定、扫描、列出 67 行、全选可修复（23 项），全部正常 |
+| 规则设置面板 | 打开后 51 条规则 / 81 行。改阈值（输入「2,000」规范成 2000）、非法输入（1000 不是 2 的幂）标红并拒绝保存、关规则、降严重度、锁定规则改不动，保存后个人文件只有 4 项差异。用 `/Game/ArtFlow/Tests` 对比：有个人设置时 TEX-011 0 条、TEX-002 为 warning、小道具预算 2000，摘要带「正在使用你的个人规则设置」；全部恢复默认并保存后文件被删除，TEX-011 回到 17 条、TEX-002 回到 error、预算回到 3000。测试通过直接调用面板的事件处理函数完成，没有模拟键鼠 |
+| 回归测试与个人设置隔离 | 回归测试只读内置默认 + 项目设置。放一个关掉 TEX-011 的个人设置文件再跑，四步全部通过 |
 
 **这些数字不能直接写进简历**：它们说明规则引擎在测试集上是正确的，不是效率数据。耗时对比在 P7 用 20 个真实道具测。
 
@@ -169,6 +181,8 @@ v.fix_last(dry_run=False, allow_irreversible=True)               # 连同重命�
 - **参数是 float32**：0.01 存进去读回来是 0.0099999998，范围比较时带了相对误差容限，否则修复后复检会把它当成又越界了。
 - **注册表依赖要等保存后才更新**：重命名在内存里修好了引用，但资产注册表里的依赖关系要等引用方保存后才更新。没保存之前，GEN-001（丢失引用）和 TEX-011（孤立贴图）会误报。所以回归测试在重命名后会把引用方重存一次。
 - **面板卡死过一次，没能复现**（2026-12-07）：同一个编辑器会话里先跑了两遍回归测试，期间 Slate 触发过一次 ensure（`SWidget.cpp:815`，控件可见性失效检查）；之后打开面板、扫描、填好 67 行时编辑器失去响应，也没有留下崩溃报告。重启后分步排查：只开面板、写路径框、英文 5 行、中文 5 行、真实扫描 71 行、全选，再把上次的脚本原样在同一帧里跑一遍，最后先跑完整回归测试再开面板，以上都没有卡死。字体、输入法、动态生成列表行这几个因素都已排除。如果再出现，需要保留现场，用 Visual Studio 附加到进程看主线程调用栈。
+- **面板打开时重新编译 EUW 会导致崩溃**（2026-12-07 实测）：规则设置面板开着的时候，通过 MCP 改了 `EUW_ArtFlow_Rules` 并编译保存，随后再次打开面板，编辑器在 Python 调用里访问空指针崩溃（`EXCEPTION_ACCESS_VIOLATION`，调用栈 CoreUObject ← PythonScriptPlugin）。原因是编译时旧的控件实例被重新实例化，再次打开时访问到了失效对象。美术正常使用不会编译面板资产，这只影响开发；改面板资产前先关掉对应标签页。
+- **编辑器 UMG 默认 24 号字**：控件字体由 `artflow/ui_style.py` 在打开面板和刷新列表时统一设成 10 号。下拉框（ComboBoxString）的字体只在构建时生效，动态生成的下拉框必须先设字体再加入控件树；面板里静态的下拉框字体写在资产里。
 - **验收要在开着的编辑器里跑**：无头命令行（`-run=pythonscript -NullRHI`）下不能生成 LOD、读不到 Alpha 通道和材质统计、也不能撤销。
 - **DIR-002 Redirector 用例不一定能构造出来**：UE5 重命名时，只要引用方都能加载，就会就地修好引用并删掉 Redirector。回归测试会如实检查引擎有没有留下 Redirector；没留下时把这个用例记为跳过（写在结果的 `notes` 里），不硬造。
 - **Python 没有 Fixup Redirectors 接口**：DIR-002 的修复是手工实现的，先加载并重存所有引用方，再删除 Redirector。被锁定或签出失败的包会导致修复失败，并在结果里报告。

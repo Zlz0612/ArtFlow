@@ -58,7 +58,8 @@ def _undo() -> bool:
 
 
 def run(regenerate: bool = True, irreversible: bool = True) -> dict:
-    cfg = load_config()
+    # 回归测试的预期基于团队标准：不读个人设置，否则谁关了某条规则就会出现假「漏检」
+    cfg = load_config(include_user=False)
     out: dict = {"ok": False, "steps": {}}
     t0 = time.perf_counter()
     try:

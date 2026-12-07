@@ -11,7 +11,8 @@ from ..model import rule
 _MOUNTS_TO_CHECK = ("/Game/",)
 
 
-@rule("GEN-001", "general", "error", "没有丢失的硬引用")
+@rule("GEN-001", "general", "error", "没有丢失的硬引用",
+      locked="丢失引用的资产打包后直接报错或显示默认资源")
 def gen_missing_refs(ctx):
     """被引用的包已经不存在（删资产时没修引用、或漏提交）。运行时表现为默认材质 / 空网格。"""
     if ctx.class_name == "ObjectRedirector":

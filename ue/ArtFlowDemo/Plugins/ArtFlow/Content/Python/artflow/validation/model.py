@@ -76,6 +76,11 @@ class Rule:
     on_save: bool = True           # 保存时（Data Validation）是否运行：开销大的规则设 False
     description: str = ""
     fix_fn: Optional[FixFn] = None
+    lock_reason: str = ""          # 非空表示锁定：背后是引擎 / 硬件硬限制，个人设置不能关闭、不能改严重度
+
+    @property
+    def locked(self) -> bool:
+        return bool(self.lock_reason)
 
     def fixer(self, fn: FixFn) -> FixFn:
         if self.fix_mode is None:
@@ -91,14 +96,16 @@ class Rule:
     def meta(self) -> dict:
         return {"id": self.id, "category": self.category, "severity": self.severity, "title": self.title,
                 "applies_to": list(self.applies_to), "fix_mode": self.fix_mode, "on_save": self.on_save,
-                "description": self.description}
+                "description": self.description, "locked": self.locked, "lock_reason": self.lock_reason}
 
 
 _REGISTRY: dict[str, Rule] = {}
 
 
 def rule(rule_id: str, category: str, severity: str, title: str, *, applies_to: tuple = ("*",),
-         fix: Optional[str] = None, on_save: bool = True, description: str = "") -> Callable[[CheckFn], Rule]:
+         fix: Optional[str] = None, on_save: bool = True, description: str = "",
+         locked: str = "") -> Callable[[CheckFn], Rule]:
+    """locked：锁定原因（非空即锁定）。"""
     if severity not in SEVERITIES:
         raise ValueError(f"{rule_id}: 未知严重度 {severity}")
     if category not in CATEGORIES:
@@ -110,7 +117,7 @@ def rule(rule_id: str, category: str, severity: str, title: str, *, applies_to: 
         if rule_id in _REGISTRY:
             raise ValueError(f"规则 id 重复：{rule_id}")
         r = Rule(rule_id, category, severity, title, fn, tuple(applies_to), fix, on_save,
-                 description or (fn.__doc__ or "").strip())
+                 description or (fn.__doc__ or "").strip(), lock_reason=locked)
         _REGISTRY[rule_id] = r
         return r
 
@@ -131,11 +138,16 @@ def clear_registry() -> None:
 
 
 def effective_severity(r: Rule, cfg) -> str:
-    return (cfg.rule_override(r.id).get("severity") or r.severity) if cfg else r.severity
+    if r.locked or not cfg:
+        return r.severity
+    sev = cfg.rule_override(r.id).get("severity")
+    return sev if sev in SEVERITIES else r.severity
 
 
 def is_enabled(r: Rule, cfg) -> bool:
-    return bool(cfg.rule_override(r.id).get("enabled", True)) if cfg else True
+    if r.locked or not cfg:
+        return True   # 锁定的规则无论配置怎么写都运行
+    return bool(cfg.rule_override(r.id).get("enabled", True))
 
 
 def normalize_findings(found) -> list[tuple[str, dict]]:
