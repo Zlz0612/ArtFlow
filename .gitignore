@@ -1,0 +1,39 @@
+# ---- 密钥与本机配置 ----
+.env
+.artflow/
+
+# ---- UE 中间产物 ----
+ue/**/Binaries/
+ue/**/Intermediate/
+ue/**/Saved/
+ue/**/DerivedDataCache/
+ue/**/.vs/
+ue/**/*.sln
+ue/**/.vsconfig
+
+# ---- 模型与大文件（放 Docker named volume，不进仓库）----
+/models/
+*.safetensors
+*.ckpt
+*.gguf
+*.pth
+*.bin
+
+# ---- 交换目录与基准结果中的大文件 ----
+exchange/
+benchmarks/results/**/*.png
+benchmarks/results/**/*.fbx
+benchmarks/results/**/*.glb
+benchmarks/results/**/*.exr
+
+# ---- Python ----
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+
+# ---- 系统 / 编辑器 ----
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

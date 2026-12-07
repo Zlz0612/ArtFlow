@@ -1,0 +1,87 @@
+# ArtFlow 服务编排（P0：comfyui + orchestrator，models 为一次性下载工具）
+# 不要直接 docker compose up：请用 scripts/Run-ArtFlow.ps1 或 scripts/run.sh，
+# 脚本会按显存选档位，并按顺序传入 --env-file：档位文件 → .env → .artflow/runtime.env。
+
+name: artflow
+
+x-gpu: &gpu
+  deploy:
+    resources:
+      reservations:
+        devices:
+          - driver: nvidia
+            count: all
+            capabilities: [gpu]
+
+services:
+  comfyui:
+    build:
+      context: ./comfyui
+      args:
+        BASE_IMAGE: ${DOCKER_REGISTRY_PREFIX:-}pytorch/pytorch:2.9.1-cuda12.8-cudnn9-runtime
+        APT_MIRROR: ${APT_MIRROR:-}
+        PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.org/simple}
+        COMFYUI_GIT_URL: ${COMFYUI_GIT_URL:-https://github.com/comfyanonymous/ComfyUI.git}
+        COMFYUI_REF: ${COMFYUI_REF:-v0.9.2}
+    image: artflow/comfyui:${COMFYUI_REF:-v0.9.2}-cu128
+    <<: *gpu
+    environment:
+      COMFYUI_VRAM_ARGS: ${COMFYUI_VRAM_ARGS:---normalvram}
+    ports:
+      - "127.0.0.1:${COMFYUI_PORT:-8188}:8188"
+    volumes:
+      - models:/models
+      - comfy_data:/data
+    restart: unless-stopped
+
+  orchestrator:
+    build:
+      context: ./orchestrator
+      args:
+        BASE_IMAGE: ${DOCKER_REGISTRY_PREFIX:-}python:3.12.8-slim-bookworm
+        PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.org/simple}
+    image: artflow/orchestrator:0.1.0
+    environment:
+      COMFYUI_URL: http://comfyui:8188
+      ARTFLOW_DB_PATH: /data/artflow.db
+      ARTFLOW_EXCHANGE_DIR: /exchange
+      ARTFLOW_WORKFLOWS_DIR: /workflows
+      ARTFLOW_MACHINE: ${ARTFLOW_MACHINE:-unknown}
+      ARTFLOW_GPU_NAME: ${ARTFLOW_GPU_NAME:-unknown}
+      ARTFLOW_GPU_VRAM_MB: ${ARTFLOW_GPU_VRAM_MB:-0}
+      ARTFLOW_PROFILE_NAME: ${ARTFLOW_PROFILE_NAME:-unknown}
+      SMOKE_CKPT_FILE: ${SMOKE_CKPT_FILE:-sd_xl_base_1.0.safetensors}
+      SMOKE_WIDTH: ${SMOKE_WIDTH:-1024}
+      SMOKE_HEIGHT: ${SMOKE_HEIGHT:-1024}
+      SMOKE_STEPS: ${SMOKE_STEPS:-20}
+    ports:
+      - "127.0.0.1:${ORCHESTRATOR_PORT:-8765}:8765"
+    volumes:
+      - orch_data:/data
+      - ${EXCHANGE_DIR:?EXCHANGE_DIR 未设置，请检查 .env}:/exchange
+      - ./comfyui/workflows:/workflows:ro
+    depends_on:
+      comfyui:
+        condition: service_started
+    restart: unless-stopped
+
+  # 一次性工具：Run-ArtFlow.ps1 -Mode Models 调用，不随 up 启动
+  models:
+    profiles: ["tools"]
+    build:
+      context: ./models
+      args:
+        BASE_IMAGE: ${DOCKER_REGISTRY_PREFIX:-}python:3.12.8-slim-bookworm
+        PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.org/simple}
+    image: artflow/models:0.1.0
+    environment:
+      HF_ENDPOINT: ${HF_ENDPOINT:-https://huggingface.co}
+      HF_TOKEN: ${HF_TOKEN:-}
+    volumes:
+      - models:/models
+      - ./models/manifests:/manifests:ro
+
+volumes:
+  models:        # 模型大文件；可用 -Mode ExportModels / ImportModels 在两台机器间搬运
+  comfy_data:    # ComfyUI 输出 / 输入 / 用户数据
+  orch_data:     # orchestrator 的 SQLite（耗时记录）

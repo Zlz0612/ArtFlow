@@ -1,0 +1,23 @@
+{
+	"FileVersion": 3,
+	"Version": 1,
+	"VersionName": "0.1.0",
+	"FriendlyName": "ArtFlow",
+	"Description": "AI 美术资产管线工具：规范检查、概念图 / 贴图生成、图生 3D 导入、Flipbook 特效、Agent 工具集。逻辑全部在 Content/Python/artflow。",
+	"Category": "ArtFlow",
+	"CreatedBy": "ArtFlow",
+	"CanContainContent": true,
+	"IsBetaVersion": false,
+	"IsExperimentalVersion": false,
+	"Installed": false,
+	"Plugins": [
+		{
+			"Name": "PythonScriptPlugin",
+			"Enabled": true
+		},
+		{
+			"Name": "EditorScriptingUtilities",
+			"Enabled": true
+		}
+	]
+}

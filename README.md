@@ -1,0 +1,40 @@
+# ArtFlow：AI 美术资产管线
+
+把 ComfyUI、图生 3D、Blender 无头处理和 UE 5.8 编辑器串成一条可演示、可度量的美术资产管线；
+编辑器工具通过 Unreal MCP 开放给 LLM Agent。
+
+> 当前进度：**P0 环境与骨架**。各阶段计划见 [CLAUDE.md](CLAUDE.md) 第 5 节。
+
+## 架构
+
+```
+Windows 宿主机
+ ├─ UE 5.8 编辑器（ue/ArtFlowDemo）
+ │   ├─ ArtFlow 插件：Python 工具库（Plugins/ArtFlow/Content/Python/artflow）
+ │   └─ Unreal MCP   http://127.0.0.1:8000/mcp   ← Claude Code（.mcp.json）
+ └─ Docker Desktop（WSL2 后端，GPU 直通）  services/compose.yaml
+     ├─ comfyui        :8188  原画 / 贴图 / 序列帧
+     └─ orchestrator   :8765  FastAPI：任务编排、耗时记录（SQLite）
+```
+
+演示 GIF：待 P2 起补充（放在 `docs/demo/`）。
+
+## 快速开始
+
+前提：Windows + Docker Desktop（WSL2）+ NVIDIA 驱动 + Git LFS + UE 5.8。
+在仓库根目录执行（PowerShell）：
+
+```powershell
+.\scripts\Run-ArtFlow.ps1 -Mode Doctor
+.\scripts\Run-ArtFlow.ps1 -Mode Build
+.\scripts\Run-ArtFlow.ps1 -Mode Models
+.\scripts\Run-ArtFlow.ps1 -Mode Smoke -WithUE
+```
+
+脚本会按显存自动选择档位（`config/profiles/`）：8 GB 显卡用 SDXL + 低显存模式，16 GB 显卡可用 Flux。详见 [docs/setup.md](docs/setup.md)。
+
+## 文档
+
+- [docs/environment.md](docs/environment.md)：环境检测与模型选型
+- [docs/setup.md](docs/setup.md)：P0 原理、用法、已知限制
+- [docs/demo/setup.md](docs/demo/setup.md)：1 分钟演示脚本

@@ -1,0 +1,362 @@
+﻿<#
+.SYNOPSIS
+  ArtFlow 一键脚本（兼容 Windows PowerShell 5.1 和 PowerShell 7）。
+
+.DESCRIPTION
+  执行环境：PowerShell（Windows）。容器相关操作通过 Docker Desktop（WSL2 后端）完成。
+  每次运行都会按显存自动选择档位（config/profiles/<low|mid|high>.env），
+  并把探测到的显卡信息写入 .artflow/runtime.env，再传给 docker compose。
+
+  -Mode Doctor        只读体检：GPU / WSL / Docker / 容器内 GPU / UE 5.8 / Git LFS / 磁盘 / 端口，
+                      结果写到 docs/environment/<ARTFLOW_MACHINE>.md
+  -Mode Build         构建镜像（comfyui / orchestrator / models）
+  -Mode Models        按当前档位清单下载模型到 named volume（可重复执行，已下载的跳过）
+  -Mode Run           启动服务并等待健康检查通过
+  -Mode Smoke         冒烟测试：容器内 GPU、单元测试、健康检查、ComfyUI 真实出图；加 -WithUE 再验证 UE 里 import artflow
+  -Mode Stop          停止服务（保留数据卷）
+  -Mode Logs          查看服务日志
+  -Mode ExportModels  把模型卷打包成 tar（拷到另一台机器用）；-Archive 指定路径
+  -Mode ImportModels  从 tar 恢复模型卷
+
+.EXAMPLE
+  .\scripts\Run-ArtFlow.ps1 -Mode Smoke -WithUE
+#>
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory = $true)]
+    [ValidateSet('Doctor', 'Build', 'Models', 'Run', 'Smoke', 'Stop', 'Logs', 'ExportModels', 'ImportModels')]
+    [string]$Mode,
+    [switch]$WithUE,
+    [string]$Archive
+)
+
+$ErrorActionPreference = 'Stop'
+$RepoRoot    = Split-Path -Parent $PSScriptRoot
+$ComposeFile = Join-Path $RepoRoot 'services\compose.yaml'
+$StateDir    = Join-Path $RepoRoot '.artflow'
+$RuntimeEnv  = Join-Path $StateDir 'runtime.env'
+$DotEnv      = Join-Path $RepoRoot '.env'
+$UProject    = Join-Path $RepoRoot 'ue\ArtFlowDemo\ArtFlowDemo.uproject'
+$CudaProbeImage = 'pytorch/pytorch:2.9.1-cuda12.8-cudnn9-runtime'
+$UtilImage      = 'python:3.12.8-slim-bookworm'
+
+# ---------------------------------------------------------------- 输出
+function Write-Step([string]$Msg) { Write-Host "[ArtFlow] $Msg" -ForegroundColor Cyan }
+function Write-Ok([string]$Msg)   { Write-Host "[ArtFlow]   OK   $Msg" -ForegroundColor Green }
+function Write-Bad([string]$Msg)  { Write-Host "[ArtFlow]   FAIL $Msg" -ForegroundColor Red }
+function Write-Note([string]$Msg) { Write-Host "[ArtFlow]   ..   $Msg" -ForegroundColor Yellow }
+
+function Write-Utf8NoBom([string]$Path, [string[]]$Lines) {
+    $dir = Split-Path -Parent $Path
+    if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Force $dir | Out-Null }
+    [IO.File]::WriteAllLines($Path, $Lines, (New-Object Text.UTF8Encoding($false)))
+}
+
+# 调原生命令：PS 5.1 在 $ErrorActionPreference=Stop 时会把 stderr 当成异常，这里临时放宽
+function Invoke-Native {
+    param([string]$Exe, [string[]]$ArgList, [switch]$Capture)
+    $old = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        if ($Capture) {
+            $out = & $Exe @ArgList 2>&1 | ForEach-Object { "$_" }
+            return @{ Code = $LASTEXITCODE; Out = ($out -join "`n").Trim() }
+        }
+        & $Exe @ArgList | Out-Host
+        return @{ Code = $LASTEXITCODE; Out = '' }
+    } catch {
+        return @{ Code = -1; Out = "$_" }
+    } finally {
+        $ErrorActionPreference = $old
+    }
+}
+
+# ---------------------------------------------------------------- 配置
+function Read-EnvFile([string]$Path) {
+    $map = [ordered]@{}
+    if (-not (Test-Path $Path)) { return $map }
+    foreach ($line in Get-Content -Path $Path -Encoding UTF8) {
+        $t = $line.Trim()
+        if ($t -eq '' -or $t.StartsWith('#')) { continue }
+        $i = $t.IndexOf('=')
+        if ($i -lt 1) { continue }
+        $map[$t.Substring(0, $i).Trim()] = $t.Substring($i + 1).Trim().Trim('"')
+    }
+    return $map
+}
+
+function Get-Cfg($Cfg, [string]$Key, [string]$Default) {
+    if ($Cfg.Contains($Key) -and $Cfg[$Key] -ne '') { return $Cfg[$Key] }
+    return $Default
+}
+
+function Initialize-DotEnv {
+    if (-not (Test-Path $DotEnv)) {
+        Copy-Item (Join-Path $RepoRoot '.env.example') $DotEnv
+        Write-Note '没有 .env，已从 .env.example 复制一份。换机器时请检查 ARTFLOW_MACHINE / EXCHANGE_DIR。'
+    }
+    return Read-EnvFile $DotEnv
+}
+
+function Get-GpuInfo {
+    $r = Invoke-Native 'nvidia-smi' @('--query-gpu=name,memory.total,driver_version', '--format=csv,noheader,nounits') -Capture
+    if ($r.Code -ne 0 -or -not $r.Out) { throw "nvidia-smi 不可用：$($r.Out)。请先安装 NVIDIA 驱动。" }
+    $parts = ($r.Out -split "`n")[0].Split(',') | ForEach-Object { $_.Trim() }
+    return @{ Name = $parts[0]; VramMB = [int]$parts[1]; Driver = $parts[2] }
+}
+
+function Resolve-ProfileName($Cfg, [int]$VramMB) {
+    $p = (Get-Cfg $Cfg 'ARTFLOW_PROFILE' 'auto').ToLower()
+    if ($p -in @('low', 'mid', 'high')) { return $p }
+    if ($VramMB -lt 12000) { return 'low' }
+    if ($VramMB -lt 20000) { return 'mid' }
+    return 'high'
+}
+
+# 每个模式开头调用：读 .env、探测显卡、选档位、写 runtime.env、建交换目录
+function Initialize-Runtime {
+    $cfg = Initialize-DotEnv
+    $gpu = Get-GpuInfo
+    $profileName = Resolve-ProfileName $cfg $gpu.VramMB
+    $profileFile = Join-Path $RepoRoot "config\profiles\$profileName.env"
+    $exchange = Get-Cfg $cfg 'EXCHANGE_DIR' 'E:\ArtFlow\exchange'
+    if (-not (Test-Path $exchange)) { New-Item -ItemType Directory -Force $exchange | Out-Null }
+    Write-Utf8NoBom $RuntimeEnv @(
+        '# 由 Run-ArtFlow.ps1 自动生成，勿手改、勿提交',
+        "ARTFLOW_GPU_NAME=$($gpu.Name)",
+        "ARTFLOW_GPU_VRAM_MB=$($gpu.VramMB)",
+        "ARTFLOW_PROFILE_RESOLVED=$profileName"
+    )
+    $machine = Get-Cfg $cfg 'ARTFLOW_MACHINE' $env:COMPUTERNAME
+    Write-Step "机器=$machine  GPU=$($gpu.Name) $([math]::Round($gpu.VramMB / 1024, 1))GB  档位=$profileName"
+    return @{ Cfg = $cfg; Gpu = $gpu; Profile = $profileName; ProfileFile = $profileFile;
+              Exchange = $exchange; Machine = $machine }
+}
+
+function Invoke-Compose($Rt, [string[]]$ComposeArgs, [switch]$Capture) {
+    $all = @('compose', '-f', $ComposeFile, '--env-file', $Rt.ProfileFile, '--env-file', $DotEnv,
+             '--env-file', $RuntimeEnv) + $ComposeArgs
+    return Invoke-Native 'docker' $all -Capture:$Capture
+}
+
+function Find-UERoot($Cfg) {
+    $explicit = Get-Cfg $Cfg 'UE_ROOT' ''
+    if ($explicit) { return $explicit }
+    $dat = Join-Path $env:ProgramData 'Epic\UnrealEngineLauncher\LauncherInstalled.dat'
+    if (Test-Path $dat) {
+        $hit = (Get-Content $dat -Raw | ConvertFrom-Json).InstallationList |
+            Where-Object { $_.AppName -eq 'UE_5.8' } | Select-Object -First 1
+        if ($hit) { return $hit.InstallLocation }
+    }
+    $reg = Get-ItemProperty 'HKLM:\SOFTWARE\EpicGames\Unreal Engine\5.8' -ErrorAction SilentlyContinue
+    if ($reg) { return $reg.InstalledDirectory }
+    return $null
+}
+
+function Test-Port([int]$Port) {
+    $c = Get-NetTCPConnection -State Listen -LocalPort $Port -ErrorAction SilentlyContinue
+    return [bool]$c
+}
+
+# ---------------------------------------------------------------- 模式
+function Invoke-Doctor {
+    $rows = New-Object System.Collections.ArrayList
+    function Add-Row([string]$Item, [bool]$Ok, [string]$Detail) {
+        [void]$rows.Add([pscustomobject]@{ Item = $Item; Ok = $Ok; Detail = $Detail })
+        if ($Ok) { Write-Ok "$Item：$Detail" } else { Write-Bad "$Item：$Detail" }
+    }
+    $rt = Initialize-Runtime
+
+    $os = Get-CimInstance Win32_OperatingSystem
+    Add-Row 'Windows' $true "$($os.Caption) $($os.Version)"
+    $mem = [math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB, 1)
+    Add-Row 'CPU / 内存' $true "$((Get-CimInstance Win32_Processor | Select-Object -First 1).Name) / $mem GB"
+    Add-Row 'GPU' $true "$($rt.Gpu.Name)，$($rt.Gpu.VramMB) MiB，驱动 $($rt.Gpu.Driver) → 档位 $($rt.Profile)"
+
+    $env:WSL_UTF8 = '1'
+    $wsl = Invoke-Native 'wsl' @('--version') -Capture
+    Add-Row 'WSL' ($wsl.Code -eq 0) (($wsl.Out -split "`n")[0])
+
+    $dv = Invoke-Native 'docker' @('version', '--format', '{{.Server.Version}}') -Capture
+    Add-Row 'Docker Engine' ($dv.Code -eq 0) $dv.Out
+    $cv = Invoke-Native 'docker' @('compose', 'version', '--short') -Capture
+    Add-Row 'Docker Compose' ($cv.Code -eq 0) $cv.Out
+
+    Write-Note "容器内 GPU 检测（首次会拉取 $CudaProbeImage）..."
+    $g = Invoke-Native 'docker' @('run', '--rm', '--gpus', 'all', $CudaProbeImage, 'nvidia-smi',
+        '--query-gpu=name,memory.total', '--format=csv,noheader') -Capture
+    Add-Row '容器内 GPU 直通' ($g.Code -eq 0) (($g.Out -split "`n")[-1])
+
+    $ue = Find-UERoot $rt.Cfg
+    $ueOk = $ue -and (Test-Path (Join-Path $ue 'Engine\Binaries\Win64\UnrealEditor.exe'))
+    $mcp = $ue -and (Test-Path (Join-Path $ue 'Engine\Plugins\Experimental\ModelContextProtocol'))
+    if ($ueOk) { Add-Row 'UE 5.8' $true "$ue（Unreal MCP 插件：$(if ($mcp) {'有'} else {'没有'})）" }
+    else { Add-Row 'UE 5.8' $false '未找到。请用 Epic Launcher 安装 5.8，或在 .env 里填 UE_ROOT' }
+
+    $lfs = Invoke-Native 'git' @('lfs', 'version') -Capture
+    Add-Row 'Git LFS' ($lfs.Code -eq 0) $lfs.Out
+
+    foreach ($d in @((Split-Path -Qualifier $RepoRoot), 'C:') | Select-Object -Unique) {
+        $disk = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='$d'"
+        $free = [math]::Round($disk.FreeSpace / 1GB, 1)
+        Add-Row "磁盘 $d" ($free -gt 60) "剩余 $free GB（模型约需 40–60 GB，Docker 数据默认在 C 盘）"
+    }
+
+    $ports = @{ 8000 = 'Unreal MCP'; [int](Get-Cfg $rt.Cfg 'COMFYUI_PORT' '8188') = 'ComfyUI';
+                [int](Get-Cfg $rt.Cfg 'ORCHESTRATOR_PORT' '8765') = 'orchestrator' }
+    $busy = @($ports.Keys | Where-Object { Test-Port $_ } | ForEach-Object { "$_($($ports[$_]))" })
+    Add-Row '端口占用' $true $(if ($busy.Count) { "已监听：$($busy -join ', ')（如果是 ArtFlow 自己的服务则正常）" } else { '8000/8188/8765 均空闲' })
+
+    $md = @(
+        "# 机器体检：$($rt.Machine)", '',
+        "> 由 ``scripts/Run-ArtFlow.ps1 -Mode Doctor`` 生成于 $(Get-Date -Format 'yyyy-MM-dd HH:mm')。选型分析见 [../environment.md](../environment.md)。", '',
+        '| 项目 | 结果 | 详情 |', '|---|---|---|'
+    )
+    foreach ($r in $rows) {
+        $mark = if ($r.Ok) { '✅' } else { '❌' }
+        $md += "| $($r.Item) | $mark | $($r.Detail -replace '\|', '/') |"
+    }
+    $out = Join-Path $RepoRoot "docs\environment\$($rt.Machine).md"
+    Write-Utf8NoBom $out $md
+    Write-Step "体检结果已写入 $out"
+    if ($rows | Where-Object { -not $_.Ok }) { exit 1 }
+}
+
+function Invoke-Build {
+    $rt = Initialize-Runtime
+    Write-Step '构建镜像（首次需下载基础镜像和依赖，约 10–30 分钟）'
+    $r = Invoke-Compose $rt @('--profile', 'tools', 'build', 'comfyui', 'orchestrator', 'models')
+    if ($r.Code -ne 0) { throw "镜像构建失败（exit $($r.Code)）" }
+    Write-Ok '镜像构建完成'
+}
+
+function Invoke-Models {
+    $rt = Initialize-Runtime
+    Write-Step "下载档位 $($rt.Profile) 所需模型到卷 artflow_models（HF_ENDPOINT=$(Get-Cfg $rt.Cfg 'HF_ENDPOINT' '官方')）"
+    $r = Invoke-Compose $rt @('--profile', 'tools', 'run', '--rm', 'models', "/manifests/$($rt.Profile).txt")
+    if ($r.Code -ne 0) { throw '模型下载有失败项，见上方日志' }
+    Write-Ok '模型就绪'
+}
+
+function Invoke-Run($Rt) {
+    if (-not $Rt) { $Rt = Initialize-Runtime }
+    Write-Step '启动 comfyui + orchestrator，等待健康检查（ComfyUI 首次启动约 1–3 分钟）'
+    $r = Invoke-Compose $Rt @('up', '-d', '--wait', '--wait-timeout', '600', 'comfyui', 'orchestrator')
+    if ($r.Code -ne 0) { throw '服务启动失败，运行 -Mode Logs 查看日志' }
+    Write-Ok "ComfyUI      http://127.0.0.1:$(Get-Cfg $Rt.Cfg 'COMFYUI_PORT' '8188')"
+    Write-Ok "orchestrator http://127.0.0.1:$(Get-Cfg $Rt.Cfg 'ORCHESTRATOR_PORT' '8765')/health"
+    return $Rt
+}
+
+function Invoke-UESmoke($Rt) {
+    $ue = Find-UERoot $Rt.Cfg
+    if (-not $ue) { return @{ Ok = $false; Detail = '未找到 UE 5.8' } }
+    $exe = Join-Path $ue 'Engine\Binaries\Win64\UnrealEditor-Cmd.exe'
+    $script = Join-Path $RepoRoot 'scripts\ue_smoke.py'
+    $result = Join-Path $RepoRoot 'ue\ArtFlowDemo\Saved\ArtFlow\ue_smoke.json'
+    $log = Join-Path $StateDir 'ue_smoke.log'
+    if (Test-Path $result) { Remove-Item $result -Force }
+    Write-Note '无头启动 UE 5.8 执行 import artflow（首次打开工程较慢，可能需要几分钟）'
+    $ueArgs = @("`"$UProject`"", '-run=pythonscript', "-script=`"$script`"", '-unattended', '-nopause',
+                '-nosplash', '-NullRHI', '-stdout', '-FullStdOutLogOutput')
+    $p = Start-Process -FilePath $exe -ArgumentList $ueArgs -NoNewWindow -PassThru `
+        -RedirectStandardOutput $log -RedirectStandardError "$log.err"
+    if (-not $p.WaitForExit(1800 * 1000)) { $p.Kill(); return @{ Ok = $false; Detail = "超时，日志：$log" } }
+    if (-not (Test-Path $result)) { return @{ Ok = $false; Detail = "没有生成结果文件（exit $($p.ExitCode)），日志：$log" } }
+    $j = Get-Content $result -Raw -Encoding UTF8 | ConvertFrom-Json
+    if ($j.ok) {
+        return @{ Ok = $true; Detail = "artflow $($j.version)，UE $($j.engine)，Python $($j.python)，MCP 插件已启用=$($j.mcp_plugin_enabled)" }
+    }
+    return @{ Ok = $false; Detail = "import 失败：$($j.error)" }
+}
+
+function Invoke-Smoke {
+    $rt = Initialize-Runtime
+    $results = New-Object System.Collections.ArrayList
+    function Add-Result([string]$Name, [bool]$Ok, [string]$Detail) {
+        [void]$results.Add([pscustomobject]@{ Step = $Name; Ok = $Ok; Detail = $Detail })
+        if ($Ok) { Write-Ok "$Name：$Detail" } else { Write-Bad "$Name：$Detail" }
+    }
+
+    try { Invoke-Run $rt | Out-Null; Add-Result '服务启动' $true 'comfyui / orchestrator healthy' }
+    catch { Add-Result '服务启动' $false "$_" }
+
+    $g = Invoke-Compose $rt @('exec', '-T', 'comfyui', 'python', '-c',
+        'import torch;print(torch.cuda.is_available(), torch.cuda.get_device_name(0), torch.__version__, torch.version.cuda)') -Capture
+    Add-Result '容器内 GPU（torch）' ($g.Code -eq 0 -and $g.Out -match '^True') (($g.Out -split "`n")[-1])
+
+    # pytest.ini 的 addopts 已含 -q，这里不要再加（-qq 会隐藏汇总行）
+    $t = Invoke-Compose $rt @('exec', '-T', 'orchestrator', 'pytest') -Capture
+    $tLine = @($t.Out -split "`n" | Where-Object { $_ -match '(passed|failed|error)' }) | Select-Object -Last 1
+    Add-Result 'orchestrator 单元测试' ($t.Code -eq 0) "$tLine"
+
+    $orch = "http://127.0.0.1:$(Get-Cfg $rt.Cfg 'ORCHESTRATOR_PORT' '8765')"
+    try {
+        $h = Invoke-RestMethod "$orch/health" -TimeoutSec 15
+        Add-Result '健康检查' ([bool]$h.comfyui.ok) "ComfyUI $($h.comfyui.version)，$($h.comfyui.device)，空闲显存 $($h.comfyui.vram_free_mb) MB"
+    } catch { Add-Result '健康检查' $false "$_" }
+
+    Write-Note 'ComfyUI 冒烟出图（低显存档位首张图含模型加载，可能需要几分钟）'
+    try {
+        $s = Invoke-RestMethod "$orch/smoke/comfyui" -Method Post -ContentType 'application/json' -Body '{}' -TimeoutSec 1800
+        $png = Join-Path $rt.Exchange ($s.image -replace '/', '\')
+        Add-Result 'ComfyUI 出图' (Test-Path $png) "$png（$($s.width)x$($s.height)，$($s.steps) 步，用时 $($s.duration_s)s，job_id=$($s.job_id)）"
+    } catch {
+        $detail = "$_"
+        if ($_.ErrorDetails -and $_.ErrorDetails.Message) { $detail = $_.ErrorDetails.Message }
+        Add-Result 'ComfyUI 出图' $false $detail
+    }
+
+    if ($WithUE) {
+        $u = Invoke-UESmoke $rt
+        Add-Result 'UE import artflow' $u.Ok $u.Detail
+    } else {
+        Write-Note '跳过 UE 检查（加 -WithUE 开启）'
+    }
+
+    $summary = [pscustomobject]@{ time = (Get-Date -Format s); machine = $rt.Machine; gpu = $rt.Gpu.Name;
+                                  profile = $rt.Profile; results = $results }
+    Write-Utf8NoBom (Join-Path $StateDir 'smoke-last.json') @(($summary | ConvertTo-Json -Depth 4))
+    $failed = @($results | Where-Object { -not $_.Ok })
+    Write-Host ''
+    if ($failed.Count) { Write-Bad "冒烟测试：$($failed.Count) 项失败 / 共 $($results.Count) 项"; exit 1 }
+    Write-Ok "冒烟测试全部通过（$($results.Count) 项）"
+}
+
+function Invoke-ModelArchive([bool]$Export) {
+    $rt = Initialize-Runtime
+    $path = $Archive
+    if (-not $path) { $path = Join-Path (Split-Path -Parent $rt.Exchange) 'artflow_models.tar' }
+    $dir = Split-Path -Parent $path
+    $name = Split-Path -Leaf $path
+    if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Force $dir | Out-Null }
+    if ($Export) {
+        Write-Step "打包模型卷 → $path（几 GB 到几十 GB，耗时取决于磁盘）"
+        $cmd = "tar -cf /backup/$name -C /models ."
+    } else {
+        if (-not (Test-Path $path)) { throw "找不到 $path" }
+        Write-Step "从 $path 恢复模型卷"
+        $cmd = "tar -xf /backup/$name -C /models"
+    }
+    $r = Invoke-Native 'docker' @('run', '--rm', '-v', 'artflow_models:/models', '-v', "${dir}:/backup",
+        $UtilImage, 'sh', '-c', $cmd)
+    if ($r.Code -ne 0) { throw '打包 / 恢复失败' }
+    Write-Ok '完成'
+}
+
+Push-Location $RepoRoot
+try {
+    switch ($Mode) {
+        'Doctor'       { Invoke-Doctor }
+        'Build'        { Invoke-Build }
+        'Models'       { Invoke-Models }
+        'Run'          { Invoke-Run $null | Out-Null }
+        'Smoke'        { Invoke-Smoke }
+        'Stop'         { $rt = Initialize-Runtime; [void](Invoke-Compose $rt @('down')); Write-Ok '已停止（数据卷保留）' }
+        'Logs'         { $rt = Initialize-Runtime; [void](Invoke-Compose $rt @('logs', '--tail', '200')) }
+        'ExportModels' { Invoke-ModelArchive $true }
+        'ImportModels' { Invoke-ModelArchive $false }
+    }
+} finally {
+    Pop-Location
+}

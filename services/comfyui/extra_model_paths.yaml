@@ -1,0 +1,11 @@
+# 模型统一放在 named volume artflow_models（容器内 /models），不经过 /mnt/e
+artflow:
+  base_path: /models
+  checkpoints: checkpoints
+  controlnet: controlnet
+  clip_vision: clip_vision
+  ipadapter: ipadapter
+  loras: loras
+  vae: vae
+  diffusion_models: diffusion_models
+  text_encoders: text_encoders

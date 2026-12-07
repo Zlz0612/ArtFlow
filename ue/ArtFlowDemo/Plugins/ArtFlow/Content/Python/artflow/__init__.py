@@ -1,0 +1,39 @@
+"""ArtFlow UE 侧 Python 工具库。
+
+约束（见仓库 CLAUDE.md 第 2.2 节）：
+- 只用标准库和 unreal 模块，不往引擎 Python 里 pip 装包；
+- 写资产 / 改场景一律包在 unreal.ScopedEditorTransaction 里；
+- 网络请求放后台线程，结果回到游戏线程（slate tick 回调）再处理。
+"""
+
+import unreal
+
+__version__ = "0.1.0"
+
+
+def log(msg: str) -> None:
+    unreal.log(f"[ArtFlow] {msg}")
+
+
+def log_warning(msg: str) -> None:
+    unreal.log_warning(f"[ArtFlow] {msg}")
+
+
+def on_editor_startup() -> None:
+    """由 init_unreal.py 调用。"""
+    log(f"v{__version__} loaded (UE {unreal.SystemLibrary.get_engine_version()})")
+
+    from . import client
+
+    # 后台探测 orchestrator 是否在线，不阻塞编辑器启动；服务没开只是提示，不算错误
+    def _report(result: dict) -> None:
+        if result.get("ok"):
+            body = result["body"]
+            comfy = body.get("comfyui", {})
+            log(f"orchestrator 在线：{client.get_base_url()}，档位={body.get('profile')}，"
+                f"ComfyUI={'在线' if comfy.get('ok') else '离线'}")
+        else:
+            log_warning(f"orchestrator 不在线（{client.get_base_url()}）：{result.get('error')}。"
+                        f"需要时运行 scripts/Run-ArtFlow.ps1 -Mode Run")
+
+    client.check_health_async(_report)
