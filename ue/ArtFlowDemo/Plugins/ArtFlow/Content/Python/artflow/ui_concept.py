@@ -1,0 +1,216 @@
+"""P2 面板：概念图 / 贴图生成（EUW_ArtFlow_Concept）。
+
+EUW 由 Unreal MCP（UMGToolSet）创建，只放按名字约定的控件，逻辑全在这里 + artflow/generate.py。
+需要的控件（名字必须一致，勾选 Is Variable）：
+    PromptText (MultiLineEditableTextBox)   描述
+    AssetText (EditableTextBox)              资产名，留空 = 用选中网格名（概念图）/ Surface（贴图）
+    SeedText (EditableTextBox)               留空 = 随机
+    StyleCombo (ComboBoxString)              风格参考：自动 / refs 目录里的文件 / 占位图 / 不用
+    BtnRefreshRefs (Button)                  重新拉取风格参考列表
+    BtnConcept (Button)                      截图并生成概念图
+    BtnTexture (Button)                      生成无缝贴图
+    BtnCancel (Button)                       取消当前任务
+    BtnOpenFolder (Button)                   在 Content Browser 定位最近一次结果
+    StatusText (TextBlock)                   状态
+    PreviewImage (Image)                     最近一次结果预览
+    HistoryList (ScrollBox)                  本次会话的任务记录（行由 Python 生成）
+"""
+
+from __future__ import annotations
+
+import unreal
+
+from . import client, generate
+from .ui import _has_prop, find_child, spawn_panel
+
+PANEL_ASSET = "/ArtFlow/UI/EUW_ArtFlow_Concept"
+STYLE_AUTO, STYLE_PLACEHOLDER, STYLE_NONE = "自动（refs 第一张 / 占位图）", "占位图", "不用风格参考"
+
+_STATE: dict = {"widget": None, "run": None, "last_assets": [], "history": []}
+_STATE_TEXT = {
+    "capturing": "截图中", "uploading": "上传中", "queued": "排队中", "running": "生成中",
+    "fetching": "取回结果", "importing": "导入中", "done": "完成", "failed": "失败", "cancelled": "已取消",
+}
+
+
+def _w(name):
+    return find_child(_STATE["widget"], name)
+
+
+def open_panel():
+    widget = spawn_panel(PANEL_ASSET)
+    if widget is None:
+        return None
+    _STATE["widget"] = widget
+    _w("BtnConcept").on_clicked.add_callable(on_concept)
+    _w("BtnTexture").on_clicked.add_callable(on_texture)
+    _w("BtnCancel").on_clicked.add_callable(on_cancel)
+    _w("BtnRefreshRefs").on_clicked.add_callable(refresh_refs)
+    _w("BtnOpenFolder").on_clicked.add_callable(on_open_folder)
+    from . import ui_style
+
+    ui_style.style_tree(ui_style.root_of(_w("HistoryList")))
+    refresh_refs()
+    _render_history()
+    return widget
+
+
+def _set_status(text: str) -> None:
+    if _STATE["widget"] is not None:
+        _w("StatusText").set_text(unreal.Text(text))
+
+
+# ---------------------------------------------------------------- 风格参考
+def refresh_refs() -> None:
+    combo = _w("StyleCombo")
+
+    def _done(r: dict) -> None:
+        combo.clear_options()
+        for opt in (STYLE_AUTO,):
+            combo.add_option(opt)
+        if r["ok"]:
+            for name in r["value"].get("refs", []):
+                combo.add_option(name)
+            note = r["value"].get("fallback_note")
+            if not r["value"].get("refs"):
+                _set_status("E:\\ArtFlow\\refs 里还没有风格参考图，会先用占位图（权重自动降到 0.3）。")
+            if note:
+                _set_status(note)
+        else:
+            _set_status(f"orchestrator 不在线：{r['error']}\n运行 scripts/Run-ArtFlow.ps1 -Mode Run")
+        combo.add_option(STYLE_PLACEHOLDER)
+        combo.add_option(STYLE_NONE)
+        combo.set_selected_option(STYLE_AUTO)
+
+    client.run_async(lambda: client.get_json("/refs", timeout=3.0), _done, name="ArtFlowRefs")
+
+
+def _style_value() -> str | None:
+    opt = str(_w("StyleCombo").get_selected_option() or "")
+    if opt in ("", STYLE_AUTO):
+        return None
+    if opt == STYLE_PLACEHOLDER:
+        return "placeholder"
+    if opt == STYLE_NONE:
+        return "none"
+    return opt
+
+
+# ---------------------------------------------------------------- 参数
+def _common_params() -> dict | None:
+    prompt = str(_w("PromptText").get_text()).strip()
+    if not prompt:
+        _set_status("先填写描述（prompt）。")
+        return None
+    params: dict = {"prompt": prompt}
+    asset = str(_w("AssetText").get_text()).strip()
+    if asset:
+        params["asset"] = asset
+    seed = str(_w("SeedText").get_text()).strip()
+    if seed:
+        if not seed.isdigit():
+            _set_status("Seed 只能填非负整数，留空表示随机。")
+            return None
+        params["seed"] = int(seed)
+    return params
+
+
+def _busy() -> bool:
+    run = _STATE["run"]
+    if run is not None and run.state not in ("done", "failed", "cancelled"):
+        _set_status(f"上一个任务还在进行（{_STATE_TEXT.get(run.state, run.state)}），可以先点「取消」。")
+        return True
+    return False
+
+
+# ---------------------------------------------------------------- 按钮
+def on_concept() -> None:
+    if _busy():
+        return
+    params = _common_params()
+    if params is None:
+        return
+    style = _style_value()
+    if style:
+        params["style_ref"] = style
+    run = generate.GenerationRun("concept", params, on_status=_on_status)
+    _STATE["run"] = run
+    run.start()
+
+
+def on_texture() -> None:
+    if _busy():
+        return
+    params = _common_params()
+    if params is None:
+        return
+    params.setdefault("asset", "Surface")
+    run = generate.GenerationRun("texture", params, on_status=_on_status)
+    _STATE["run"] = run
+    run.start()
+
+
+def on_cancel() -> None:
+    run = _STATE["run"]
+    if run is None or run.state in ("done", "failed", "cancelled"):
+        _set_status("当前没有进行中的任务。")
+        return
+    if not run.job_id:
+        _set_status("任务还没提交到服务端，等提交完成后再取消。")
+        return
+    run.cancel()
+
+
+def on_open_folder() -> None:
+    if _STATE["last_assets"]:
+        unreal.EditorAssetLibrary.sync_browser_to_objects(_STATE["last_assets"])
+    else:
+        _set_status("还没有生成结果。")
+
+
+# ---------------------------------------------------------------- 状态回调
+def _on_status(run: generate.GenerationRun) -> None:
+    kind = "概念图" if run.kind == "concept" else "贴图"
+    head = f"[{kind}] {_STATE_TEXT.get(run.state, run.state)}"
+    if run.job_id:
+        head += f"  {run.job_id}"
+    _set_status(f"{head}\n{run.message}")
+    if run.state in ("done", "failed", "cancelled"):
+        _STATE["history"].insert(0, run)
+        if run.state == "done" and run.import_result:
+            _STATE["last_assets"] = run.import_result["assets"]
+            _show_preview(run.import_result["assets"])
+            v = (run.import_result.get("validation") or {}).get("counts")
+            if v:
+                _set_status(f"{head}\n{run.message}\n规范检查：Error {v['error']} · Warning {v['warning']} · Info {v['info']}")
+        _render_history()
+
+
+def _show_preview(assets: list[str]) -> None:
+    if _STATE["widget"] is None or not _has_prop(_STATE["widget"], "PreviewImage"):
+        return
+    for path in assets:
+        asset = unreal.load_asset(path)
+        if isinstance(asset, unreal.Texture2D) and (path.endswith("_D") or path.endswith("_Concept_D")):
+            _w("PreviewImage").set_brush_from_texture(asset, False)
+            return
+
+
+def _render_history() -> None:
+    if _STATE["widget"] is None:
+        return
+    box = _w("HistoryList")
+    box.clear_children()
+    for run in _STATE["history"][:30]:
+        t = unreal.new_object(unreal.TextBlock, outer=box)
+        kind = "概念图" if run.kind == "concept" else "贴图"
+        steps = " · ".join(f"{x['step'][3:]} {x['duration_s']:.1f}s" for x in run.timings)
+        server = (run.job or {}).get("total_server_s")
+        line = (f"{_STATE_TEXT.get(run.state, run.state)}  {kind}  {run.job_id or '-'}  "
+                f"总 {run.elapsed_s:.0f}s  服务端 {server or 0:.0f}s  [{steps}]")
+        t.set_text(unreal.Text(line))
+        t.set_tool_tip_text(unreal.Text(run.message))
+        box.add_child(t)
+    from . import ui_style
+
+    ui_style.style_tree(box)

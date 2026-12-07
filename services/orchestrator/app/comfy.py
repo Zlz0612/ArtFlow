@@ -1,11 +1,13 @@
-"""ComfyUI HTTP API 的最小客户端（只用到 P0 需要的接口）。
+"""ComfyUI HTTP API 的最小客户端。
 
 ComfyUI 接口说明：
 - POST /prompt            提交 API 格式工作流，返回 prompt_id；节点参数错误会在 node_errors 里返回
 - GET  /history/{id}      任务完成后才有记录，含输出图片的 filename / subfolder / type
 - GET  /view              下载输出图片
 - POST /free              卸载模型、释放显存（低显存机器上每个任务结束都调用）
-- GET  /object_info/{cls} 查询节点可选值，这里用来确认 checkpoint 是否已下载
+- GET  /object_info/{cls} 查询节点可选值，这里用来确认模型是否已下载、节点是否已安装
+- POST /upload/image      上传输入图（深度 / 线稿 / 风格参考），存到 ComfyUI 的 input 目录
+- POST /interrupt         中断正在执行的任务（取消用）
 """
 
 from __future__ import annotations
@@ -49,6 +51,38 @@ class ComfyClient:
             if isinstance(info[0], list):
                 return list(info[0])
             return list(info[1].get("options", []))
+
+    async def object_info(self, node_class: str) -> dict[str, Any]:
+        """节点不存在时 ComfyUI 返回 {}。"""
+        async with self._client() as c:
+            r = await c.get(f"/object_info/{node_class}")
+            r.raise_for_status()
+            return r.json().get(node_class, {})
+
+    async def list_options(self, node_class: str, input_name: str) -> list[str] | None:
+        """返回某个节点下拉框的可选值；节点没装返回 None。"""
+        info = await self.object_info(node_class)
+        if not info:
+            return None
+        spec = {**info["input"].get("required", {}), **info["input"].get("optional", {})}[input_name]
+        return list(spec[0]) if isinstance(spec[0], list) else list(spec[1].get("options", []))
+
+    async def upload_image(self, data: bytes, name: str, subfolder: str) -> str:
+        """上传图片，返回 LoadImage 节点可用的路径（subfolder/name）。"""
+        async with self._client() as c:
+            r = await c.post("/upload/image",
+                             files={"image": (name, data, "image/png")},
+                             data={"subfolder": subfolder, "type": "input", "overwrite": "true"})
+            if r.status_code >= 400:
+                raise ComfyError(f"上传 {name} 失败 HTTP {r.status_code}: {r.text[:300]}")
+            body = r.json()
+        sub = body.get("subfolder") or ""
+        return f"{sub}/{body['name']}" if sub else body["name"]
+
+    async def interrupt(self) -> None:
+        async with self._client() as c:
+            r = await c.post("/interrupt")
+            r.raise_for_status()
 
     async def queue_prompt(self, workflow: dict[str, Any]) -> str:
         async with self._client() as c:

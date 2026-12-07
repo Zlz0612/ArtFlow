@@ -29,6 +29,18 @@ class Settings:
     smoke_height: int
     smoke_steps: int
     smoke_timeout_s: float
+    # ---- P2 概念图 / 贴图（有默认值，测试里可以只给上面的字段）----
+    refs_dir: Path = Path("/refs")
+    image_family: str = "sdxl"            # 档位文件里的 IMAGE_MODEL_FAMILY
+    image_ckpt: str = "sd_xl_base_1.0.safetensors"
+    controlnet_file: str = "controlnet-union-sdxl-promax.safetensors"
+    ipadapter_file: str = "ip-adapter-plus_sdxl_vit-h.safetensors"
+    clip_vision_file: str = "CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors"
+    gen_width: int = 1024
+    gen_height: int = 1024
+    gen_steps: int = 25
+    job_timeout_s: float = 1200.0
+    poll_s: float = 1.0
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -46,4 +58,14 @@ class Settings:
             smoke_height=int(_env("SMOKE_HEIGHT", "1024")),
             smoke_steps=int(_env("SMOKE_STEPS", "20")),
             smoke_timeout_s=float(_env("SMOKE_TIMEOUT_S", "900")),
+            refs_dir=Path(_env("ARTFLOW_REFS_DIR", "/refs")),
+            image_family=_env("IMAGE_MODEL_FAMILY", "sdxl"),
+            image_ckpt=_env("IMAGE_CKPT_FILE", "sd_xl_base_1.0.safetensors"),
+            controlnet_file=_env("CONTROLNET_FILE", "controlnet-union-sdxl-promax.safetensors"),
+            ipadapter_file=_env("IPADAPTER_FILE", "ip-adapter-plus_sdxl_vit-h.safetensors"),
+            clip_vision_file=_env("CLIP_VISION_FILE", "CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors"),
+            gen_width=int(_env("GEN_WIDTH", "1024")),
+            gen_height=int(_env("GEN_HEIGHT", "1024")),
+            gen_steps=int(_env("GEN_STEPS", "25")),
+            job_timeout_s=float(_env("JOB_TIMEOUT_S", "1200")),
         )

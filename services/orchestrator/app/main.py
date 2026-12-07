@@ -1,9 +1,20 @@
 """orchestrator HTTP 入口。
 
-P0 只有三个接口：
-- GET  /health          自身状态 + ComfyUI 是否可达 + 机器 / 档位信息
-- POST /smoke/comfyui   用冒烟工作流真实出一张图，写到交换目录，并记录耗时
-- GET  /timings         查询耗时记录
+P0：
+- GET  /health                 自身状态 + ComfyUI 是否可达 + 机器 / 档位信息
+- POST /smoke/comfyui          用冒烟工作流真实出一张图（同步），写到交换目录，并记录耗时
+- GET  /timings                查询耗时记录
+P2（异步任务）：
+- POST /concept                multipart：params(JSON) + depth / lineart / normal(可选) PNG → job
+- POST /texture                JSON 参数 → job
+- GET  /jobs/{id}              状态、产物、每步耗时
+- GET  /jobs                   最近任务
+- POST /jobs/{id}/cancel       取消（排队中直接取消；执行中调 ComfyUI /interrupt）
+- POST /jobs/{id}/timings      UE 回报自己那一侧的步骤耗时（截图 / 上传 / 导入）
+- POST /jobs/{id}/imported     UE 导入完成回报
+- GET  /jobs/{id}/files/{name} 下载产物（UE 读不到交换目录时的兜底）
+- GET  /imports/pending        已完成、尚未入库的任务
+- GET  /refs                   可用风格参考图
 """
 
 from __future__ import annotations
@@ -13,18 +24,23 @@ import json
 import logging
 import random
 import uuid
+from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 import httpx
-from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.responses import FileResponse
+from pydantic import BaseModel, Field, ValidationError
 
-from . import __version__
+from . import __version__, refs
 from .comfy import ComfyClient, ComfyError, first_image
 from .config import Settings
+from .jobs import JobStore, now_iso
+from .runner import JobRunner
 from .timings import TimingStore
+from .workflows import ConceptParams, TextureParams, resolve_workflow
 
 log = logging.getLogger("artflow.orchestrator")
 
@@ -38,6 +54,25 @@ DEFAULT_SMOKE_PROMPT = (
 class SmokeRequest(BaseModel):
     prompt: str = DEFAULT_SMOKE_PROMPT
     seed: int | None = None
+
+
+class ClientTiming(BaseModel):
+    step: str = Field(pattern=r"^ue_[a-z_]+$")   # UE 侧步骤统一 ue_ 前缀，和服务端步骤区分
+    started_at: str
+    ended_at: str
+    duration_s: float = Field(ge=0)
+    ok: bool = True
+    retries: int = 0
+    manual_fix_s: float = 0.0
+    note: str = ""
+
+
+class ImportedReport(BaseModel):
+    assets: list[str] = []
+    note: str = ""
+
+
+MAX_UPLOAD_BYTES = 16 * 1024 * 1024
 
 
 def new_job_id(prefix: str) -> str:
@@ -61,8 +96,17 @@ def create_app(settings: Settings | None = None, comfy: ComfyClient | None = Non
     comfy = comfy or ComfyClient(settings.comfyui_url)
     store = store or TimingStore(settings.db_path, settings.machine, settings.gpu_name,
                                  settings.profile)
+    jobs = JobStore(settings.db_path)
+    runner = JobRunner(settings, comfy, jobs, store)
 
-    app = FastAPI(title="ArtFlow Orchestrator", version=__version__)
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        await runner.start()
+        yield
+        await runner.stop()
+
+    app = FastAPI(title="ArtFlow Orchestrator", version=__version__, lifespan=lifespan)
+    app.state.runner = runner
 
     @app.get("/health")
     async def health() -> dict[str, Any]:
@@ -87,6 +131,8 @@ def create_app(settings: Settings | None = None, comfy: ComfyClient | None = Non
             "profile": settings.profile,
             "gpu": {"name": settings.gpu_name, "vram_mb": settings.gpu_vram_mb},
             "comfyui": comfy_status,
+            "image_family": settings.image_family,
+            "queue": {"running": runner.current, "queued": runner.queue.qsize()},
         }
 
     @app.post("/smoke/comfyui")
@@ -150,6 +196,113 @@ def create_app(settings: Settings | None = None, comfy: ComfyClient | None = Non
     @app.get("/timings")
     async def timings(job_id: str | None = None, limit: int = 200) -> list[dict[str, Any]]:
         return store.list(job_id, limit)
+
+    # ================================================================ P2：异步任务
+    def job_view(job: dict[str, Any]) -> dict[str, Any]:
+        rows = sorted(store.list(job["job_id"], 500), key=lambda r: r["id"])
+        view = {**job, "timings": rows,
+                "total_server_s": round(sum(r["duration_s"] for r in rows
+                                            if not r["step"].startswith("ue_")), 3)}
+        for o in view.get("outputs") or []:
+            o["url"] = f"/jobs/{job['job_id']}/files/{o['file']}"
+        manifest = runner.job_dir(job["job_id"]) / "manifest.json"
+        if job["status"] == "done" and manifest.is_file():
+            view["metadata"] = json.loads(manifest.read_text("utf-8")).get("metadata", {})
+        return view
+
+    def get_job_or_404(job_id: str) -> dict[str, Any]:
+        job = jobs.get(job_id)
+        if job is None:
+            raise HTTPException(404, f"没有任务 {job_id}")
+        return job
+
+    async def read_png(f: UploadFile | None, role: str, required: bool) -> bytes | None:
+        if f is None:
+            if required:
+                raise HTTPException(422, f"缺少控制图 {role}")
+            return None
+        data = await f.read(MAX_UPLOAD_BYTES + 1)
+        if len(data) > MAX_UPLOAD_BYTES:
+            raise HTTPException(413, f"{role} 超过 16MB")
+        if not data.startswith(b"\x89PNG"):
+            raise HTTPException(422, f"{role} 不是 PNG")
+        return data
+
+    @app.post("/concept", status_code=202)
+    async def submit_concept(params: str = Form(...), depth: UploadFile = File(...),
+                             lineart: UploadFile = File(...),
+                             normal: UploadFile | None = File(None)) -> dict[str, Any]:
+        try:
+            p = ConceptParams.model_validate_json(params)
+        except ValidationError as exc:
+            raise HTTPException(422, json.loads(exc.json())) from exc
+        if p.style_ref and p.style_ref not in ("none", refs.PLACEHOLDER) \
+                and p.style_ref not in refs.list_refs(settings.refs_dir):
+            raise HTTPException(422, f"风格参考图 {p.style_ref} 不存在，可用：{refs.list_refs(settings.refs_dir)}")
+        inputs = {"depth": await read_png(depth, "depth", True),
+                  "lineart": await read_png(lineart, "lineart", True)}
+        n = await read_png(normal, "normal", False)
+        if n:
+            inputs["normal"] = n
+        job = runner.submit("concept", p.model_dump(), inputs)
+        return job_view(job)
+
+    @app.post("/texture", status_code=202)
+    async def submit_texture(p: TextureParams) -> dict[str, Any]:
+        return job_view(runner.submit("texture", p.model_dump()))
+
+    @app.get("/jobs")
+    async def list_jobs(status: str | None = None, limit: int = 20) -> list[dict[str, Any]]:
+        return jobs.list(status, limit)
+
+    @app.get("/jobs/{job_id}")
+    async def get_job(job_id: str) -> dict[str, Any]:
+        return job_view(get_job_or_404(job_id))
+
+    @app.post("/jobs/{job_id}/cancel")
+    async def cancel_job(job_id: str) -> dict[str, Any]:
+        get_job_or_404(job_id)
+        return {"job_id": job_id, "status": await runner.cancel(job_id)}
+
+    @app.post("/jobs/{job_id}/timings")
+    async def report_timings(job_id: str, items: list[ClientTiming]) -> dict[str, Any]:
+        job = get_job_or_404(job_id)
+        for t in items:
+            store.record(job_id=job_id, step=t.step, asset=job["asset"], started_at=t.started_at,
+                         ended_at=t.ended_at, duration_s=t.duration_s, ok=t.ok, retries=t.retries,
+                         manual_fix_s=t.manual_fix_s, note=t.note)
+        return {"job_id": job_id, "recorded": len(items)}
+
+    @app.post("/jobs/{job_id}/imported")
+    async def report_imported(job_id: str, report: ImportedReport) -> dict[str, Any]:
+        job = get_job_or_404(job_id)
+        if job["status"] != "done":
+            raise HTTPException(409, f"任务状态是 {job['status']}，不能标记为已导入")
+        # 幂等：重复回报只更新导入信息
+        jobs.update(job_id, imported_at=job.get("imported_at") or now_iso(),
+                    import_info=report.model_dump())
+        return job_view(jobs.get(job_id))
+
+    @app.get("/jobs/{job_id}/files/{name}")
+    async def job_file(job_id: str, name: str) -> FileResponse:
+        get_job_or_404(job_id)
+        base = runner.job_dir(job_id).resolve()
+        path = (base / name).resolve()
+        if base not in path.parents or not path.is_file():
+            raise HTTPException(404, f"没有文件 {name}")
+        return FileResponse(path, media_type="image/png" if name.endswith(".png") else None)
+
+    @app.get("/imports/pending")
+    async def imports_pending() -> list[dict[str, Any]]:
+        return [job_view(j) for j in jobs.pending_imports()]
+
+    @app.get("/refs")
+    async def list_style_refs() -> dict[str, Any]:
+        available = refs.list_refs(settings.refs_dir)
+        concept_wf, fallback = resolve_workflow(settings, "concept")
+        return {"refs": available, "default": available[0] if available else refs.PLACEHOLDER,
+                "placeholder_weight": refs.PLACEHOLDER_WEIGHT, "concept_workflow": concept_wf,
+                "fallback_note": fallback}
 
     return app
 

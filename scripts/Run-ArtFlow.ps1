@@ -12,9 +12,12 @@
   -Mode Build         构建镜像（comfyui / orchestrator / models）
   -Mode Models        按当前档位清单下载模型到 named volume（可重复执行，已下载的跳过）
   -Mode Run           启动服务并等待健康检查通过
-  -Mode Smoke         冒烟测试：容器内 GPU、单元测试、健康检查、ComfyUI 真实出图；加 -WithUE 再验证 UE 里 import artflow
-  -Mode UETest        在已打开的 UE 编辑器里跑 P1 规范检查回归测试（生成测试资产 → 检出 → 修复 → 撤销），
-                      通过 Python Remote Execution 发送脚本；结果写到 ue/ArtFlowDemo/Saved/ArtFlow/validation_selftest.json
+  -Mode Smoke         冒烟测试：容器内 GPU、单元测试、健康检查、ComfyUI 真实出图、P2 概念图 / 无缝贴图真实任务；
+                      加 -WithUE 再验证 UE 里 import artflow；加 -Quick 跳过 P2 真实任务（省几分钟）
+  -Mode UETest        在已打开的 UE 编辑器里跑回归测试，通过 Python Remote Execution 发送脚本：
+                      -Phase P1（默认）规范检查：生成测试资产 → 检出 → 修复 → 撤销，结果 Saved/ArtFlow/validation_selftest.json
+                      -Phase P2 概念图 / 贴图端到端：摆测试网格 → 截图 → 生成 → 导入 → 校验 metadata / 规范 / 耗时 / 撤销，
+                                结果 Saved/ArtFlow/p2_selftest.json
   -Mode Stop          停止服务（保留数据卷）
   -Mode Logs          查看服务日志
   -Mode ExportModels  把模型卷打包成 tar（拷到另一台机器用）；-Archive 指定路径
@@ -29,6 +32,9 @@ param(
     [ValidateSet('Doctor', 'Build', 'Models', 'Run', 'Smoke', 'UETest', 'Stop', 'Logs', 'ExportModels', 'ImportModels')]
     [string]$Mode,
     [switch]$WithUE,
+    [switch]$Quick,
+    [ValidateSet('P1', 'P2')]
+    [string]$Phase = 'P1',
     [string]$Archive
 )
 
@@ -316,6 +322,25 @@ function Invoke-Smoke {
         Add-Result 'ComfyUI 出图' $false $detail
     }
 
+    if ($Quick) {
+        Write-Note '跳过 P2 真实任务（-Quick）'
+    } else {
+        Write-Note 'P2 真实任务：无缝贴图 + 概念图（合成控制图，各约 1 分钟）'
+        $p2 = Invoke-Compose $rt @('exec', '-T', 'orchestrator', 'python', '-m', 'app.p2_smoke') -Capture
+        $p2Line = @($p2.Out -split "`n" | Where-Object { $_.StartsWith('{') }) | Select-Object -Last 1
+        if ($p2Line) {
+            $p2j = $p2Line | ConvertFrom-Json
+            foreach ($k in @('texture', 'concept')) {
+                $r = $p2j.$k
+                if ($r) {
+                    Add-Result "P2 $k" ($r.status -eq 'done') "$($r.job_id) $($r.status)，生成 $($r.generate_s)s，服务端合计 $($r.total_server_s)s $($r.error)"
+                }
+            }
+        } else {
+            Add-Result 'P2 真实任务' $false ((($p2.Out -split "`n") | Select-Object -Last 3) -join ' ')
+        }
+    }
+
     if ($WithUE) {
         $u = Invoke-UESmoke $rt
         Add-Result 'UE import artflow' $u.Ok $u.Detail
@@ -337,11 +362,47 @@ function Invoke-UETest {
     $ue = Find-UERoot $rt.Cfg
     if (-not $ue) { throw '未找到 UE 5.8' }
     $py = Join-Path $ue 'Engine\Binaries\ThirdParty\Python3\Win64\python.exe'
-    Write-Step '在已打开的 UE 编辑器里运行 P1 规范检查回归测试（会删除并重建 /Game/ArtFlow/Tests 等测试目录）'
+    $exec = Join-Path $RepoRoot 'scripts\ue_exec.py'
     $env:UE_ROOT = $ue
-    $r = Invoke-Native $py @((Join-Path $RepoRoot 'scripts\ue_exec.py'), '-f', (Join-Path $RepoRoot 'scripts\ue_p1_test.py'))
+    if ($Phase -eq 'P2') { Invoke-UETestP2 $py $exec; return }
+    Write-Step '在已打开的 UE 编辑器里运行 P1 规范检查回归测试（会删除并重建 /Game/ArtFlow/Tests 等测试目录）'
+    $r = Invoke-Native $py @($exec, '-f', (Join-Path $RepoRoot 'scripts\ue_p1_test.py'))
     if ($r.Code -ne 0) { Write-Bad 'UE 回归测试未通过（详情见上方输出与 Saved/ArtFlow/validation_selftest.json）'; exit 1 }
     Write-Ok 'UE 回归测试通过'
+}
+
+function Invoke-UETestP2($Py, $Exec) {
+    Write-Step 'P2 端到端：编辑器里摆测试网格 → 截图 → 生成概念图 + 贴图 → 导入 → 校验（需要服务已启动，约 2–4 分钟）'
+    $result = Join-Path $RepoRoot 'ue\ArtFlowDemo\Saved\ArtFlow\p2_selftest.json'
+    if (Test-Path $result) { Remove-Item $result -Force }
+    # 先按依赖顺序热重载 P2 模块，改完代码不用重启编辑器就能复测
+    $code = 'import importlib, artflow.client as a, artflow.capture.materials as b, artflow.capture.scene_capture as c, ' +
+            'artflow.importers.generated as d, artflow.generate as e, artflow.selftest_p2 as t' + "`n" +
+            'for m in (a, b, c, d, e, t): importlib.reload(m)' + "`n" + 't.start()'
+    $r = Invoke-Native $Py @($Exec, '-c', $code)
+    if ($r.Code -ne 0) { Write-Bad '发起自测失败（编辑器没开或 Python Remote Execution 未启用）'; exit 1 }
+    # 生成在编辑器里异步进行，这里只轮询结果文件，不占用编辑器
+    $deadline = (Get-Date).AddMinutes(30)
+    $j = $null
+    while ((Get-Date) -lt $deadline) {
+        Start-Sleep -Seconds 5
+        if (Test-Path $result) {
+            $j = Get-Content $result -Raw -Encoding UTF8 | ConvertFrom-Json
+            if ($j.status -eq 'finished') { break }
+        }
+    }
+    if (-not $j -or $j.status -ne 'finished') { Write-Bad "等待超时，结果文件：$result"; exit 1 }
+    foreach ($c in $j.checks) {
+        $d = ($c.detail | ConvertTo-Json -Compress -Depth 4)
+        if ($c.pass) { Write-Ok "$($c.check)  $d" } else { Write-Bad "$($c.check)  $d" }
+    }
+    foreach ($k in @('concept', 'texture')) {
+        $s = $j.summary.$k
+        if ($s) { Write-Note "$k $($s.job_id)：UE 侧总耗时 $($s.elapsed_s)s，服务端合计 $($s.total_server_s)s → $($s.folder)" }
+    }
+    if ($j.error) { Write-Bad $j.error }
+    if (-not $j.ok) { Write-Bad "P2 端到端自测未通过（$result）"; exit 1 }
+    Write-Ok 'P2 端到端自测通过'
 }
 
 function Invoke-ModelArchive([bool]$Export) {

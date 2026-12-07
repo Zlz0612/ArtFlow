@@ -3,7 +3,7 @@
 把 ComfyUI、图生 3D、Blender 无头处理和 UE 5.8 编辑器串成一条可演示、可度量的美术资产管线；
 编辑器工具通过 Unreal MCP 开放给 LLM Agent。
 
-> 当前进度：**P0 环境与骨架**。各阶段计划见 [CLAUDE.md](CLAUDE.md) 第 5 节。
+> 当前进度：**P2 概念图 / 贴图** 已完成（P0 环境、P1 规范检查、P2 ComfyUI + UE 面板）。各阶段计划见 [CLAUDE.md](CLAUDE.md) 第 5 节。
 
 ## 架构
 
@@ -31,10 +31,13 @@ Windows 宿主机
 .\scripts\Run-ArtFlow.ps1 -Mode Smoke -WithUE
 ```
 
-脚本会按显存自动选择档位（`config/profiles/`）：8 GB 显卡用 SDXL + 低显存模式，16 GB 显卡可用 Flux。详见 [docs/setup.md](docs/setup.md)。
+脚本会按显存自动选择档位（`config/profiles/`）：8 GB 显卡用 SDXL + 低显存模式，16 GB 显卡计划用 Flux（P2 暂未实现，自动回退 SDXL）。详见 [docs/setup.md](docs/setup.md)。
 
 ## 文档
 
 - [docs/environment.md](docs/environment.md)：环境检测与模型选型
 - [docs/setup.md](docs/setup.md)：P0 原理、用法、已知限制
 - [docs/demo/setup.md](docs/demo/setup.md)：1 分钟演示脚本
+- [docs/validation.md](docs/validation.md)：P1 资产规范检查（[演示](docs/demo/validation.md)）
+- [docs/concept_texture.md](docs/concept_texture.md)：P2 概念图 / 无缝贴图（[演示](docs/demo/concept_texture.md)）
+- [docs/comfyui.md](docs/comfyui.md)：ComfyUI 工作流、节点与模型版本

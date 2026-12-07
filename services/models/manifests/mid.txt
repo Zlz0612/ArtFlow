@@ -1,3 +1,10 @@
-# 档位 mid 需要的模型：<repo_id> <文件> </models 下的子目录>
-# P0：冒烟出图（Flux 等在 P2 追加）
+# 档位 mid 需要的模型：<repo_id> <repo 内文件> </models 下的子目录> [本地文件名]
+# 说明：mid / high 档位的 Flux 工作流尚未实现（等在 16GB 机器上实测），目前与 low 共用 SDXL 方案
+# 版本与用途见 docs/comfyui.md
+# P0：冒烟出图；P2：概念图 / 贴图主模型
 stabilityai/stable-diffusion-xl-base-1.0  sd_xl_base_1.0.safetensors  checkpoints
+# P2：ControlNet Union（一个模型覆盖深度 / 线稿 / 法线，promax 版）
+xinsir/controlnet-union-sdxl-1.0  diffusion_pytorch_model_promax.safetensors  controlnet  controlnet-union-sdxl-promax.safetensors
+# P2：IPAdapter Plus（SDXL，ViT-H 图像编码器版）+ 对应的 CLIP Vision
+h94/IP-Adapter  sdxl_models/ip-adapter-plus_sdxl_vit-h.safetensors  ipadapter
+h94/IP-Adapter  models/image_encoder/model.safetensors  clip_vision  CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors

@@ -233,6 +233,7 @@ def register_menus() -> None:
     main.add_section(section, unreal.Text("ArtFlow"))
     entries = [
         ("ArtFlowValidatorPanel", "ArtFlow：规范检查面板", "import artflow.ui as u; u.open_panel()"),
+        ("ArtFlowConceptPanel", "ArtFlow：概念图 / 贴图生成", "import artflow.ui_concept as c; c.open_panel()"),
         ("ArtFlowRulesPanel", "ArtFlow：规则设置（个人）", "import artflow.ui_settings as s; s.open_panel()"),
         ("ArtFlowScanContent", "ArtFlow：扫描 /Game/ArtFlow 并打开报告",
          "from artflow import validation as v; v.scan_and_report(['/Game/ArtFlow'], open_report=True)"),

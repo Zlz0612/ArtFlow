@@ -1,7 +1,8 @@
 """按档位清单下载模型到 named volume（/models）。
 
 用法（容器内）：python fetch.py /manifests/low.txt
-清单每行：<repo_id> <repo 内文件路径> <目标子目录>，# 开头为注释。
+清单每行：<repo_id> <repo 内文件路径> <目标子目录> [本地文件名]，# 开头为注释。
+本地文件名可省略（默认取 repo 内文件名）；用于把 diffusion_pytorch_model.safetensors 这类通用名改成可读的名字。
 已存在且大小一致的文件直接跳过，可以反复执行。
 下载源由 HF_ENDPOINT 决定（例如 https://hf-mirror.com）。
 """
@@ -19,14 +20,16 @@ from huggingface_hub import HfApi, hf_hub_download
 MODELS_ROOT = Path(os.environ.get("MODELS_ROOT", "/models"))
 
 
-def parse_manifest(path: Path) -> list[tuple[str, str, str]]:
+def parse_manifest(path: Path) -> list[tuple[str, str, str, str]]:
     items = []
     for raw in path.read_text("utf-8").splitlines():
         line = raw.split("#", 1)[0].strip()
         if not line:
             continue
-        repo, filename, subdir = line.split()
-        items.append((repo, filename, subdir))
+        parts = line.split()
+        repo, filename, subdir = parts[:3]
+        local = parts[3] if len(parts) > 3 else Path(filename).name
+        items.append((repo, filename, subdir, local))
     return items
 
 
@@ -43,8 +46,8 @@ def main(manifest: Path) -> int:
     print(f"[ArtFlow] HF_ENDPOINT={os.environ.get('HF_ENDPOINT', '(官方)')}  清单={manifest.name}")
     api = HfApi()
     failed = 0
-    for repo, filename, subdir in parse_manifest(manifest):
-        target = MODELS_ROOT / subdir / Path(filename).name
+    for repo, filename, subdir, local in parse_manifest(manifest):
+        target = MODELS_ROOT / subdir / local
         size = remote_size(api, repo, filename)
         if target.exists() and (size is None or target.stat().st_size == size):
             print(f"[ArtFlow] 已存在，跳过: {subdir}/{target.name} ({target.stat().st_size / 1e9:.2f} GB)")

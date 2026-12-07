@@ -42,3 +42,6 @@ Thumbs.db
 ue/ArtFlowDemo/Content/ArtFlow/Tests/
 ue/ArtFlowDemo/Content/ArtFlowTests_Stray/
 ue/ArtFlowDemo/Content/Developers/
+
+# ---- P2 生成结果（每次运行都会产生，按 job_id 可从 orchestrator 重新导入，不进仓库）----
+ue/ArtFlowDemo/Content/ArtFlow/Generated/
