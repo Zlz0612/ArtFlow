@@ -1,0 +1,210 @@
+"""ArtFlow 编辑器 UI：Tools 菜单 + EUW 面板。
+
+UI 要薄：EUW 资产里只放「按名字约定」的控件，没有任何蓝图逻辑；打开面板后由 Python 找到这些控件、
+绑定按钮事件、动态生成问题列表。这样 EUW 可以随时重建（手动或 MCP 自动），逻辑只维护一份。
+
+EUW_ArtFlow_Validator 需要的控件（名字必须一致，类型见括号）：
+    PathText (EditableTextBox)        扫描目录
+    BtnUseSelected (Button)            用 Content Browser 当前目录 / 选中目录填充 PathText
+    BtnScan (Button)                   扫描并生成报告
+    BtnSelectAll (Button)              勾选全部可修复问题
+    BtnFix (Button)                    修复勾选的问题
+    CbIrreversible (CheckBox)          允许不可撤销的修复（重命名 / 删空目录 / 修 Redirector）
+    BtnOpenReport (Button)             用浏览器打开 HTML 报告
+    SummaryText (TextBlock)            扫描 / 修复结果摘要
+    IssueList (ScrollBox / VerticalBox) 问题列表容器（行由 Python 动态生成）
+"""
+
+from __future__ import annotations
+
+import webbrowser
+
+import unreal
+
+PANEL_ASSET = "/ArtFlow/UI/EUW_ArtFlow_Validator"
+PANEL_TAB_ID = "ArtFlowValidatorTab"
+DEFAULT_SCAN_PATH = "/Game/ArtFlow"
+
+_STATE: dict = {"widget": None, "rows": [], "issues": [], "bound": False}
+
+
+def _log(msg: str) -> None:
+    unreal.log(f"[ArtFlow] {msg}")
+
+
+# ======================================================================== 面板
+
+def open_panel():
+    """打开 EUW 面板并完成事件绑定。EUW 资产不存在时给出提示（见 docs/validation.md 的搭建说明）。"""
+    bp = unreal.load_asset(PANEL_ASSET)
+    if bp is None:
+        unreal.log_warning(f"[ArtFlow] 找不到 {PANEL_ASSET}，请按 docs/validation.md 搭建面板；"
+                           "也可以先用 Tools > ArtFlow 菜单里的扫描命令")
+        return None
+    sub = unreal.get_editor_subsystem(unreal.EditorUtilitySubsystem)
+    if isinstance(bp, unreal.EditorUtilityWidgetBlueprint):   # 手动在 Content Browser 里建的 EUW
+        widget = sub.spawn_and_register_tab(bp)
+    else:   # 由 Unreal MCP（UMGToolSet）建的是「父类为 EditorUtilityWidget 的普通 Widget Blueprint」
+        widget = sub.spawn_and_register_tab_generated_class(
+            unreal.EditorAssetLibrary.load_blueprint_class(PANEL_ASSET))
+    if widget is None:
+        raise RuntimeError("打开面板失败")
+    bind(widget)
+    return widget
+
+
+def _w(widget, name):
+    child = widget.get_editor_property(name) if _has_prop(widget, name) else None
+    if child is None:
+        raise LookupError(f"面板缺少控件 {name}（名字需与 artflow/ui.py 顶部说明一致，并勾选 Is Variable）")
+    return child
+
+
+def _has_prop(obj, name) -> bool:
+    try:
+        obj.get_editor_property(name)
+        return True
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def bind(widget) -> None:
+    """按控件名绑定事件。重复打开面板时会重新绑定到新实例。"""
+    _STATE["widget"] = widget
+    path_text = _w(widget, "PathText")
+    if not str(path_text.get_text()):
+        path_text.set_text(unreal.Text(DEFAULT_SCAN_PATH))
+    _w(widget, "BtnUseSelected").on_clicked.add_callable(on_use_selected)
+    _w(widget, "BtnScan").on_clicked.add_callable(on_scan)
+    _w(widget, "BtnSelectAll").on_clicked.add_callable(on_select_all)
+    _w(widget, "BtnFix").on_clicked.add_callable(on_fix)
+    _w(widget, "BtnOpenReport").on_clicked.add_callable(on_open_report)
+    _set_summary("选择目录后点「扫描」。")
+
+
+def _set_summary(text: str) -> None:
+    w = _STATE["widget"]
+    if w is not None:
+        _w(w, "SummaryText").set_text(unreal.Text(text))
+
+
+# ======================================================================== 事件
+
+def on_use_selected() -> None:
+    folders = unreal.EditorUtilityLibrary.get_selected_folder_paths() or []
+    path = str(folders[0]) if folders else ""
+    if not path:
+        cb = unreal.EditorUtilityLibrary.get_current_content_browser_path()
+        path = str(cb) if cb else DEFAULT_SCAN_PATH
+    # 选中目录返回的是 /All/Game/... 形式的虚拟路径，去掉前缀
+    if path.startswith("/All/"):
+        path = path[4:]
+    _w(_STATE["widget"], "PathText").set_text(unreal.Text(path))
+
+
+def on_scan() -> None:
+    from . import validation
+
+    path = str(_w(_STATE["widget"], "PathText").get_text()).strip() or DEFAULT_SCAN_PATH
+    out = validation.scan_and_report([p.strip() for p in path.split(";") if p.strip()])
+    result = out["result"]
+    _STATE["issues"] = list(result.issues)
+    _fill_list(result.issues)
+    c = result.counts()
+    fixable = sum(1 for i in result.issues if i.fixable)
+    _set_summary(f"{result.asset_count} 个资产 / {result.folder_count} 个目录 · Error {c['error']} · "
+                 f"Warning {c['warning']} · Info {c['info']} · 可修复 {fixable} · 耗时 {result.duration_s:.1f}s")
+
+
+def on_select_all() -> None:
+    for row in _STATE["rows"]:
+        if row["check"] is not None:
+            row["check"].set_is_checked(True)
+
+
+def on_fix() -> None:
+    from . import validation
+
+    chosen = [row["issue"] for row in _STATE["rows"] if row["check"] is not None and row["check"].is_checked()]
+    if not chosen:
+        _set_summary("没有勾选任何问题。")
+        return
+    allow_irr = _w(_STATE["widget"], "CbIrreversible").is_checked()
+    fx = validation.fix(chosen, dry_run=False, allow_irreversible=allow_irr)
+    skipped_irr = sum(1 for s in fx["skipped"] if "不可撤销" in s["reason"])
+    msg = f"修复 {len(fx['applied'])} 项，失败 {len(fx['failed'])} 项"
+    if skipped_irr:
+        msg += f"，{skipped_irr} 项不可撤销修复被跳过（勾选「允许不可撤销修复」后再试）"
+    if fx["transaction"]:
+        msg += "。Ctrl+Z 可撤销本次修复"
+    on_scan()   # 复检并刷新列表
+    _set_summary(msg + "\n" + str(_w(_STATE["widget"], "SummaryText").get_text()))
+
+
+def on_open_report() -> None:
+    from . import validation
+
+    files = validation.last_report()
+    if not files:
+        _set_summary("还没有报告，先扫描。")
+        return
+    webbrowser.open(files["html"])
+
+
+# ======================================================================== 列表
+
+_SEV_COLOR = {"error": (0.9, 0.25, 0.2), "warning": (0.95, 0.65, 0.1), "info": (0.4, 0.65, 1.0)}
+
+
+def _fill_list(issues) -> None:
+    container = _w(_STATE["widget"], "IssueList")
+    container.clear_children()
+    _STATE["rows"] = []
+    order = {"error": 0, "warning": 1, "info": 2}
+    for issue in sorted(issues, key=lambda i: (order[i.severity], i.rule_id, i.asset)):
+        row = unreal.new_object(unreal.HorizontalBox, outer=container)
+        check = None
+        if issue.fixable:
+            check = unreal.new_object(unreal.CheckBox, outer=row)
+            check.set_tool_tip_text(unreal.Text("可撤销修复" if issue.fix_mode == "undoable" else "不可撤销修复"))
+            row.add_child(check)
+        else:
+            spacer = unreal.new_object(unreal.Spacer, outer=row)
+            spacer.set_size(unreal.Vector2D(24, 1))
+            row.add_child(spacer)
+        text = unreal.new_object(unreal.TextBlock, outer=row)
+        name = issue.asset.rsplit("/", 1)[-1].split(".")[0]
+        tag = "" if issue.fixable else "  [需人工]"
+        if issue.fix_mode == "irreversible":
+            tag = "  [不可撤销]"
+        text.set_text(unreal.Text(f"{issue.severity.upper():7} {issue.rule_id:9} {name}  —  {issue.message}{tag}"))
+        r, g, b = _SEV_COLOR[issue.severity]
+        text.set_color_and_opacity(unreal.SlateColor(unreal.LinearColor(r, g, b, 1.0)))
+        text.set_tool_tip_text(unreal.Text(issue.asset))
+        row.add_child(text)
+        container.add_child(row)
+        _STATE["rows"].append({"issue": issue, "check": check})
+
+
+# ======================================================================== Tools 菜单
+
+def register_menus() -> None:
+    menus = unreal.ToolMenus.get()
+    main = menus.find_menu("LevelEditor.MainMenu.Tools")
+    if main is None:
+        return
+    section = "ArtFlow"
+    main.add_section(section, unreal.Text("ArtFlow"))
+    entries = [
+        ("ArtFlowValidatorPanel", "ArtFlow：规范检查面板", "import artflow.ui as u; u.open_panel()"),
+        ("ArtFlowScanContent", "ArtFlow：扫描 /Game/ArtFlow 并打开报告",
+         "from artflow import validation as v; v.scan_and_report(['/Game/ArtFlow'], open_report=True)"),
+        ("ArtFlowValidationSelftest", "ArtFlow：规范检查回归测试（会重建测试资产）",
+         "from artflow.validation import selftest; selftest.run()"),
+    ]
+    for name, label, cmd in entries:
+        entry = unreal.ToolMenuEntryExtensions.init_menu_entry(
+            unreal.Name("ArtFlow"), unreal.Name(name), unreal.Text(label), unreal.Text(label),
+            unreal.ToolMenuStringCommandType.PYTHON, unreal.Name(""), cmd)
+        main.add_menu_entry(section, entry)
+    menus.refresh_all_widgets()

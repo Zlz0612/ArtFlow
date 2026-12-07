@@ -1,0 +1,195 @@
+# ArtFlow 资产规范检查：默认配置
+#
+# 覆盖方式：在工程目录放 Config/ArtFlow/validation.yaml，只写要改的键，会与本文件深度合并
+# （字典逐键合并，列表整体替换）。也可以用环境变量 ARTFLOW_VALIDATION_CONFIG 指向另一个文件。
+#
+# 枚举值用 UE Python 里的名字（例如 TC_NORMALMAP、TEXTUREGROUP_WORLD），检查时按名字比较。
+
+version: 1
+
+# ---------------------------------------------------------------- 扫描范围
+scan:
+  # 扫描时跳过的路径前缀（不出现在报告里）
+  exclude_prefixes:
+    - /Game/__ExternalActors__
+    - /Game/__ExternalObjects__
+    - /Game/Collections
+    - /Game/Developers          # 个人目录不查；但「正式资产引用个人目录」由 DIR-004 查
+  # 保存时（Data Validation）只检查这些路径下的资产，避免影响引擎 / 第三方内容
+  on_save_prefixes:
+    - /Game/ArtFlow
+
+# ---------------------------------------------------------------- 规则开关与严重度覆盖
+# 例：TEX-011: {enabled: false}  或  MESH-013: {severity: error}
+rules: {}
+
+# ---------------------------------------------------------------- 命名
+naming:
+  # 资产类名 -> 允许的前缀（可多个）
+  prefixes:
+    StaticMesh: [SM_]
+    SkeletalMesh: [SK_]
+    Skeleton: [SKEL_]
+    PhysicsAsset: [PHYS_]
+    AnimSequence: [AS_, A_]
+    AnimMontage: [AM_]
+    AnimBlueprint: [ABP_]
+    Texture2D: [T_]
+    TextureCube: [T_, HDR_]
+    TextureRenderTarget2D: [RT_]
+    Material: [M_]
+    MaterialInstanceConstant: [MI_]
+    MaterialFunction: [MF_]
+    MaterialParameterCollection: [MPC_]
+    PhysicalMaterial: [PM_]
+    NiagaraSystem: [NS_]
+    NiagaraEmitter: [NE_]
+    Blueprint: [BP_]
+    WidgetBlueprint: [WBP_]
+    EditorUtilityWidgetBlueprint: [EUW_]
+    EditorUtilityBlueprint: [EUB_]
+    DataTable: [DT_]
+    CurveFloat: [Curve_]
+    SoundWave: [SW_, S_]
+    SoundCue: [SC_]
+    World: [L_, Map_, MainMap]   # 关卡命名在各项目差异大，这里放宽
+  # 自动修复 NAME-001 时，如果名字里已有其他已知前缀（如 Tex_），先去掉再加正确前缀
+  strip_wrong_prefixes: [Tex_, Mat_, Mesh_, Tx_, SM, T, M]
+  # 贴图后缀 -> 用途。按最长后缀优先匹配
+  texture_suffixes:
+    _D: diffuse
+    _BC: diffuse
+    _N: normal
+    _N_GL: normal_gl
+    _ORM: orm
+    _M: mask
+    _E: emissive
+    _H: height
+    _A: alpha
+    _R: roughness
+  max_name_length: 64
+  max_package_path_length: 180
+  # 默认 / 临时名（正则，忽略大小写，匹配资产名整体或片段）
+  default_name_patterns:
+    - '^New[A-Z]\w*'
+    - '^Untitled'
+    - '^(Material|Texture|StaticMesh|Blueprint|MaterialInstance)(_\d+)?$'
+    - '_copy(\d+)?$'
+    - '_Inst(_\d+)?$'
+    - '^Default'
+  # 版本 / 状态后缀（正则，忽略大小写，匹配名字结尾）
+  version_suffix_patterns:
+    - '_v\d+$'
+    - '_(final|new|old|temp|tmp|test|backup|bak)\d*$'
+
+# ---------------------------------------------------------------- 目录
+directory:
+  # 正式资产必须放在这些根目录下（DIR-001）
+  allowed_roots:
+    - /Game/ArtFlow
+    - /Game/Map
+    - /Game/Maps
+  developers_root: /Game/Developers
+
+# ---------------------------------------------------------------- 通用
+general:
+  generated_marker: /Generated/
+  # Generated 目录下资产必需的 metadata tag（GEN-002）
+  required_generated_metadata:
+    - ArtFlow.Prompt
+    - ArtFlow.Seed
+    - ArtFlow.Workflow
+    - ArtFlow.JobId
+
+# ---------------------------------------------------------------- 贴图
+texture:
+  ui_path_patterns: [/UI/]
+  vfx_path_patterns: [/VFX/, /FX/]
+  hero_path_patterns: [/Hero/]
+  # 尺寸上限（像素，取长边），按用途档位
+  max_size:
+    default: 2048
+    hero: 4096
+    vfx: 1024
+    ui: 2048
+  # UI 贴图豁免 2 的幂检查（UI 通常不需要 mip）
+  pot_exempt_ui: true
+  # 各用途的期望设置。compression 列表里任意一个都算合规；修复时取第一个
+  usages:
+    diffuse:   {srgb: true,  compression: [TC_DEFAULT, TC_BC7], lod_group: [TEXTUREGROUP_WORLD, TEXTUREGROUP_CHARACTER, TEXTUREGROUP_WEAPON, TEXTUREGROUP_VEHICLE], data: false}
+    emissive:  {srgb: true,  compression: [TC_DEFAULT, TC_BC7, TC_HDR_COMPRESSED], lod_group: [TEXTUREGROUP_WORLD], data: false}
+    normal:    {srgb: false, compression: [TC_NORMALMAP], lod_group: [TEXTUREGROUP_WORLD_NORMAL_MAP, TEXTUREGROUP_CHARACTER_NORMAL_MAP, TEXTUREGROUP_WEAPON_NORMAL_MAP, TEXTUREGROUP_VEHICLE_NORMAL_MAP], data: true}
+    normal_gl: {srgb: false, compression: [TC_NORMALMAP], lod_group: [TEXTUREGROUP_WORLD_NORMAL_MAP, TEXTUREGROUP_CHARACTER_NORMAL_MAP], data: true}
+    orm:       {srgb: false, compression: [TC_MASKS], lod_group: [TEXTUREGROUP_WORLD_SPECULAR, TEXTUREGROUP_CHARACTER_SPECULAR], data: true}
+    mask:      {srgb: false, compression: [TC_MASKS], lod_group: [TEXTUREGROUP_WORLD_SPECULAR, TEXTUREGROUP_WORLD], data: true}
+    roughness: {srgb: false, compression: [TC_GRAYSCALE, TC_MASKS], lod_group: [TEXTUREGROUP_WORLD_SPECULAR, TEXTUREGROUP_WORLD], data: true}
+    height:    {srgb: false, compression: [TC_GRAYSCALE, TC_DISPLACEMENTMAP], lod_group: [TEXTUREGROUP_WORLD], data: true}
+    alpha:     {srgb: false, compression: [TC_GRAYSCALE, TC_ALPHA], lod_group: [TEXTUREGROUP_WORLD, TEXTUREGROUP_EFFECTS], data: true}
+    ui:        {srgb: true,  compression: [TC_EDITOR_ICON, TC_DEFAULT], lod_group: [TEXTUREGROUP_UI], data: false}
+    vfx:       {srgb: true,  compression: [TC_DEFAULT, TC_BC7, TC_GRAYSCALE], lod_group: [TEXTUREGROUP_EFFECTS, TEXTUREGROUP_EFFECTS_NOT_FILTERED], data: false}
+  # 虚拟纹理（TEX-010）：project_vt = auto 时读取项目的 r.VirtualTextures；长边 >= vt_min_size 的才建议开 VT
+  project_vt: auto
+  vt_min_size: 4096
+
+# ---------------------------------------------------------------- 网格
+mesh:
+  # 档位判定顺序：metadata tag -> 路径匹配 -> 按包围盒长边自动判定
+  tier_metadata_tag: ArtFlow.AssetClass
+  tier_path_patterns:
+    /Hero/: hero
+    /Props/Small/: prop_small
+    /Props/Large/: prop_large
+    /Environment/: environment
+  # 三角面预算（LOD0）与尺寸范围（包围盒长边，厘米）。auto_max_cm 用于按尺寸自动判档
+  tiers:
+    prop_small:  {max_tris: 3000,  size_cm: [5, 80],     auto_max_cm: 60}
+    prop_medium: {max_tris: 10000, size_cm: [30, 300],   auto_max_cm: 250}
+    prop_large:  {max_tris: 30000, size_cm: [150, 2000], auto_max_cm: 2000}
+    hero:        {max_tris: 60000, size_cm: [5, 3000]}
+    environment: {max_tris: 80000, size_cm: [50, 20000]}
+  # 按尺寸自动判档时，整体尺度合理性的兜底范围（MESH-014）：用来抓单位错误
+  sanity_size_cm: [2, 20000]
+  min_lods: 3
+  lod_max_ratio: 0.6          # 每级面数 <= 上一级 * 该比例（MESH-003）
+  lod_generate_percents: [1.0, 0.5, 0.25]   # MESH-002 自动修复时各级保留比例
+  max_convex_hulls: 8
+  convex_fix: {hull_count: 4, max_hull_verts: 16, hull_precision: 100000}
+  max_uv_channels: 3
+  # 静态光照：auto = 读取 r.AllowStaticLighting；true / false 强制
+  static_lighting: auto
+  lightmap_resolution: [16, 256]
+  lightmap_fix_resolution: 64
+  nanite_tri_threshold: 20000
+  pivot_tolerance_cm: 1.0
+  max_material_slots: 4
+  forbidden_materials:
+    - /Engine/EngineMaterials/WorldGridMaterial.WorldGridMaterial
+    - /Engine/EngineMaterials/DefaultMaterial.DefaultMaterial
+
+# ---------------------------------------------------------------- 材质
+material:
+  # 批准的母版（MI 的最终父材质必须在这里，MAT-002）
+  approved_masters:
+    - /Game/ArtFlow/Materials/M_ArtFlow_Prop.M_ArtFlow_Prop
+    - /Game/ArtFlow/Materials/M_ArtFlow_SubUV.M_ArtFlow_SubUV
+  max_instance_depth: 2
+  # 标量参数范围（MAT-004），参数名精确匹配
+  scalar_ranges:
+    Roughness: [0.0, 1.0]
+    Metallic: [0.0, 1.0]
+    Specular: [0.0, 1.0]
+    Opacity: [0.0, 1.0]
+    AO_Strength: [0.0, 1.0]
+    EmissiveIntensity: [0.0, 50.0]
+    Tiling: [0.01, 64.0]
+  # 贴图参数名 -> 允许的贴图用途（MAT-005）
+  texture_param_usages:
+    BaseColor: [diffuse]
+    Normal: [normal, normal_gl]
+    ORM: [orm]
+    Mask: [mask, alpha]
+    Emissive: [emissive, diffuse]
+  max_pixel_instructions: 400
+  max_samplers: 16
+  # 半透明母版只允许放在这些路径下（MAT-008）
+  translucent_allowed_path_patterns: [/VFX/, /FX/]

@@ -25,6 +25,10 @@
 			"Enabled": true
 		},
 		{
+			"Name": "DataValidation",
+			"Enabled": true
+		},
+		{
 			"Name": "ArtFlow",
 			"Enabled": true
 		}

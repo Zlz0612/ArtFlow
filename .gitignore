@@ -37,3 +37,8 @@ __pycache__/
 Thumbs.db
 .idea/
 .vscode/
+
+# ---- P1 规范检查回归测试资产（由 artflow.validation.testdata 生成，不进仓库）----
+ue/ArtFlowDemo/Content/ArtFlow/Tests/
+ue/ArtFlowDemo/Content/ArtFlowTests_Stray/
+ue/ArtFlowDemo/Content/Developers/

@@ -13,6 +13,8 @@
   -Mode Models        按当前档位清单下载模型到 named volume（可重复执行，已下载的跳过）
   -Mode Run           启动服务并等待健康检查通过
   -Mode Smoke         冒烟测试：容器内 GPU、单元测试、健康检查、ComfyUI 真实出图；加 -WithUE 再验证 UE 里 import artflow
+  -Mode UETest        在已打开的 UE 编辑器里跑 P1 规范检查回归测试（生成测试资产 → 检出 → 修复 → 撤销），
+                      通过 Python Remote Execution 发送脚本；结果写到 ue/ArtFlowDemo/Saved/ArtFlow/validation_selftest.json
   -Mode Stop          停止服务（保留数据卷）
   -Mode Logs          查看服务日志
   -Mode ExportModels  把模型卷打包成 tar（拷到另一台机器用）；-Archive 指定路径
@@ -24,7 +26,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet('Doctor', 'Build', 'Models', 'Run', 'Smoke', 'Stop', 'Logs', 'ExportModels', 'ImportModels')]
+    [ValidateSet('Doctor', 'Build', 'Models', 'Run', 'Smoke', 'UETest', 'Stop', 'Logs', 'ExportModels', 'ImportModels')]
     [string]$Mode,
     [switch]$WithUE,
     [string]$Archive
@@ -290,6 +292,13 @@ function Invoke-Smoke {
     $tLine = @($t.Out -split "`n" | Where-Object { $_ -match '(passed|failed|error)' }) | Select-Object -Last 1
     Add-Result 'orchestrator 单元测试' ($t.Code -eq 0) "$tLine"
 
+    # UE 侧 Python 的纯逻辑单元测试（规则引擎、配置、报告），unreal 模块用 mock 顶替，在容器里跑
+    $pyImage = "$(Get-Cfg $rt.Cfg 'DOCKER_REGISTRY_PREFIX' '')python:3.12.8-slim-bookworm"
+    $u = Invoke-Native 'docker' @('run', '--rm', '-v', "${RepoRoot}:/src:ro", '-e', 'PYTHONDONTWRITEBYTECODE=1', '-w', '/src',
+        $pyImage, 'python', '-m', 'unittest', 'discover', '-s', 'tests/ue_python') -Capture
+    $uLine = @($u.Out -split "`n" | Where-Object { $_ -match '^(Ran |OK|FAILED)' }) -join ' '
+    Add-Result 'UE Python 单元测试（容器）' ($u.Code -eq 0) "$uLine"
+
     $orch = "http://127.0.0.1:$(Get-Cfg $rt.Cfg 'ORCHESTRATOR_PORT' '8765')"
     try {
         $h = Invoke-RestMethod "$orch/health" -TimeoutSec 15
@@ -323,6 +332,18 @@ function Invoke-Smoke {
     Write-Ok "冒烟测试全部通过（$($results.Count) 项）"
 }
 
+function Invoke-UETest {
+    $rt = Initialize-Runtime
+    $ue = Find-UERoot $rt.Cfg
+    if (-not $ue) { throw '未找到 UE 5.8' }
+    $py = Join-Path $ue 'Engine\Binaries\ThirdParty\Python3\Win64\python.exe'
+    Write-Step '在已打开的 UE 编辑器里运行 P1 规范检查回归测试（会删除并重建 /Game/ArtFlow/Tests 等测试目录）'
+    $env:UE_ROOT = $ue
+    $r = Invoke-Native $py @((Join-Path $RepoRoot 'scripts\ue_exec.py'), '-f', (Join-Path $RepoRoot 'scripts\ue_p1_test.py'))
+    if ($r.Code -ne 0) { Write-Bad 'UE 回归测试未通过（详情见上方输出与 Saved/ArtFlow/validation_selftest.json）'; exit 1 }
+    Write-Ok 'UE 回归测试通过'
+}
+
 function Invoke-ModelArchive([bool]$Export) {
     $rt = Initialize-Runtime
     $path = $Archive
@@ -352,6 +373,7 @@ try {
         'Models'       { Invoke-Models }
         'Run'          { Invoke-Run $null | Out-Null }
         'Smoke'        { Invoke-Smoke }
+        'UETest'       { Invoke-UETest }
         'Stop'         { $rt = Initialize-Runtime; [void](Invoke-Compose $rt @('down')); Write-Ok '已停止（数据卷保留）' }
         'Logs'         { $rt = Initialize-Runtime; [void](Invoke-Compose $rt @('logs', '--tail', '200')) }
         'ExportModels' { Invoke-ModelArchive $true }

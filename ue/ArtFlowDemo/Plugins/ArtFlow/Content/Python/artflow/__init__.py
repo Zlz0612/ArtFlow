@@ -25,6 +25,20 @@ def on_editor_startup() -> None:
 
     from . import client
 
+    # P1：保存时规范检查（Data Validation）与 Tools 菜单；失败只记日志，不影响其他功能
+    try:
+        from .validation import data_validation
+
+        data_validation.register()
+    except Exception as exc:  # noqa: BLE001
+        log_warning(f"Data Validation 验证器注册失败：{exc!r}")
+    try:
+        from . import ui
+
+        ui.register_menus()
+    except Exception as exc:  # noqa: BLE001
+        log_warning(f"菜单注册失败：{exc!r}")
+
     # 后台探测 orchestrator 是否在线，不阻塞编辑器启动；服务没开只是提示，不算错误
     def _report(result: dict) -> None:
         if result.get("ok"):
