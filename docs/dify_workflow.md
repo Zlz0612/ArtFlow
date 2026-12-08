@@ -163,7 +163,9 @@ Invoke-RestMethod http://127.0.0.1:8765/batch/concepts -Method Post -ContentType
 | 重复提交 | `deduplicated=true`，没有新建任务，ComfyUI 只出了 2 张 |
 | UE 端到端（`-Phase P6`） | 19 项全部通过：提交 → 两张入库 82.3s（含出图）；审核通过 → 两张入库约 10s；规范检查 0 Error 0 Warning；已入库任务再领取返回 409 |
 | 单张入库耗时 | ue_fetch < 0.1s（交换目录）；ue_autoimport 约 1–2s（导入 + metadata + P1 检查） |
-| 「6 个中世纪酒馆道具」全流程 | **待测**：需要作者在 Dify 里填好 LLM Key 后跑 `python scripts\dify_smoke.py --demo --wait`，结果补到这里和 metrics |
+| 「6 个中世纪酒馆道具」：Dify 段（deepseek-v4-flash） | 7.9s 拆出 6 个道具（Tankard / WineBottle / CandleLantern / WoodenStool / AleBarrel / HangingSign），第 1 轮校验就通过 |
+| 同上：出图 | 6/6 成功，0 失败；从提交到 6 张出完共 590.4s（25 步，平均约 98s/张，含 Dify 段） |
+| 同上：审核 → 进 UE | **待测**：审核页通过后看 Inbox 面板，审核页底部的「提交→最后一张入库」就是全流程耗时 |
 
 ## 5. 已知限制与失败案例
 

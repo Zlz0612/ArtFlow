@@ -21,7 +21,7 @@ import yaml  # noqa: E402
 
 DSL_VERSION = "0.7.0"
 # 默认模型：DeepSeek（国内直连、便宜、JSON 输出稳定）。用别的供应商时导入后在 LLM 节点里换模型即可
-MODEL = {"provider": "langgenius/deepseek/deepseek", "name": "deepseek-chat", "mode": "chat",
+MODEL = {"provider": "langgenius/deepseek/deepseek", "name": "deepseek-v4-flash", "mode": "chat",
          "completion_params": {"temperature": 0.4, "max_tokens": 4096}}
 MAX_ATTEMPTS = 3
 

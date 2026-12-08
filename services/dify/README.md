@@ -47,7 +47,7 @@ Dify 是独立的 compose 项目 `artflow-dify`，和 ArtFlow 主服务（`artfl
 5. 「访问 API」→ 右上角「API 密钥」→ 创建，把 `app-xxxx` 填进仓库根目录 `.env` 的 `DIFY_APP_KEY=`。
 6. 验证：`python scripts\dify_smoke.py --quick`，或者在 Dify 里点「运行」，需求单写「需要 2 个中世纪酒馆道具」。
 
-**换模型**：DSL 默认 `langgenius/deepseek/deepseek` 的 `deepseek-chat`。用通义、Kimi 或 OpenAI 兼容接口时，导入后在 LLM 节点里换模型即可，提示词和校验不用改。要求只有一个：能稳定输出 JSON。
+**换模型**：DSL 默认 `langgenius/deepseek/deepseek` 的 `deepseek-v4-flash`（2026-12 的 DeepSeek 插件已不再列出 `deepseek-chat`，导入后会报 `Model deepseek-chat not exist`）。用通义、Kimi 或 OpenAI 兼容接口时，导入后在 LLM 节点里换模型即可，提示词和校验不用改。要求只有一个：能稳定输出 JSON。
 
 ## 改工作流
 

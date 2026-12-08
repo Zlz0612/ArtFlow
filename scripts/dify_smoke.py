@@ -38,6 +38,11 @@ def read_env(path: Path) -> dict:
     return out
 
 
+def log(msg: str) -> None:
+    """进度写到 stderr，stdout 只留最后一行 JSON（Run-ArtFlow.ps1 Smoke 会解析它）。"""
+    print(f"[dify_smoke] {msg}", file=sys.stderr, flush=True)
+
+
 def http(method: str, url: str, body=None, headers=None, timeout=60.0):
     data = json.dumps(body, ensure_ascii=False).encode("utf-8") if body is not None else None
     req = urllib.request.Request(url, data=data, method=method,
@@ -70,6 +75,7 @@ def main() -> int:
     text = args.text or (DEMO_TEXT if args.demo else QUICK_TEXT)
 
     t0 = time.time()
+    log(f"调用 Dify 工作流（LLM 拆解需求单，通常 5–30 秒）：{dify}")
     status, res = http("POST", f"{dify}/v1/workflows/run",
                        {"inputs": {"requirement": text, "style": args.style, "variants": args.variants},
                         "response_mode": "blocking", "user": "artflow-smoke"},
@@ -85,11 +91,24 @@ def main() -> int:
     if out.get("items_json"):
         result["items"] = [i["name"] for i in json.loads(out["items_json"])]
 
+    if result["ok"]:
+        log(f"Dify 完成（{dify_s}s）：{', '.join(result.get('items', []))}")
+        log(f"审核页：{result['review_url']}")
+    else:
+        log(f"Dify 失败（{dify_s}s）：{result['error']}")
+
     if result["ok"] and args.wait:
+        log("等待出图（8GB 卡每张约 40–90 秒；Ctrl+C 只停止等待，不影响出图）")
         deadline = time.time() + args.timeout
+        last = None
         while time.time() < deadline:
             _, b = http("GET", f"{orch}/batch/{result['batch_id']}")
-            c = b.get("counts", {})
+            c = (b or {}).get("counts", {})
+            cur = (c.get("done"), c.get("failed"), c.get("running"), c.get("queued"))
+            if c and cur != last:
+                last = cur
+                log(f"  {round(time.time() - t0)}s  完成 {c.get('done', 0)}  失败 {c.get('failed', 0)}"
+                    f"  出图中 {c.get('running', 0)}  排队 {c.get('queued', 0)}")
             if c and not c.get("queued") and not c.get("running"):
                 result["generated"] = c.get("done")
                 result["failed"] = c.get("failed")

@@ -182,7 +182,7 @@ workflow:
         type: llm
         model:
           provider: langgenius/deepseek/deepseek
-          name: deepseek-chat
+          name: deepseek-v4-flash
           mode: chat
           completion_params:
             temperature: 0.4
