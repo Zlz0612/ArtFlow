@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ArtFlow 一键脚本（WSL bash / Linux 版，与 Run-ArtFlow.ps1 对应）。
 # 执行环境：WSL bash（需要 Docker Desktop 的 WSL 集成）或带 NVIDIA Container Toolkit 的 Linux。
-# 用法：scripts/run.sh <build|models|run|smoke|stop|logs|doctor>
+# 用法：scripts/run.sh <build|models|run|smoke|stop|logs|doctor|dify-up|dify-down|dify-clean|dify-logs>
 # 说明：UE 相关检查（-WithUE）只在 PowerShell 版里有，因为 UE 编辑器在 Windows 上。
 set -euo pipefail
 
@@ -106,8 +106,49 @@ do_doctor() {
   df -h "$REPO_ROOT" | tail -n1
 }
 
+# ---------------------------------------------------------------- Dify（P6）
+DIFY_DIR="$REPO_ROOT/services/dify"
+DIFY_ENV="$DIFY_DIR/upstream/.env"
+
+dify_init_env() {  # 首次运行：由模板生成 upstream/.env，随机密钥只在本机
+  [[ -f "$DIFY_ENV" ]] && return
+  local pip; pip="$(env_get PIP_INDEX_URL '')"; [[ "$pip" == "https://pypi.org/simple" ]] && pip=""
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    while [[ "$line" == *__RANDOM__* ]]; do line="${line/__RANDOM__/$(openssl rand -hex 32)}"; done
+    printf '%s\n' "${line/__PIP_MIRROR__/$pip}"
+  done < "$DIFY_DIR/dify.env.template" > "$DIFY_ENV"
+  step "已生成 $DIFY_ENV"
+}
+
+dify_compose() {
+  docker compose -p artflow-dify --project-directory "$DIFY_DIR/upstream" \
+    -f "$DIFY_DIR/upstream/docker-compose.yaml" -f "$DIFY_DIR/compose.override.yaml" --env-file "$DIFY_ENV" "$@"
+}
+
+dify_up() {
+  dify_init_env
+  local port; port="$(grep -E '^EXPOSE_NGINX_PORT=' "$DIFY_ENV" | cut -d= -f2)"; port="${port:-8090}"
+  step "启动 Dify 1.20.0 → http://127.0.0.1:$port"
+  dify_compose up -d
+  for _ in $(seq 1 120); do
+    if curl -fsS "http://127.0.0.1:$port/console/api/setup" >/dev/null 2>&1; then ok "Dify 已就绪"; return; fi
+    sleep 5
+  done
+  bad "等待 Dify 超时"; return 1
+}
+
+dify_clean() {
+  read -r -p "将删除 Dify 全部数据卷（账号 / 工作流 / Key），不可恢复。确认请输入 yes: " ans
+  [[ "$ans" == "yes" ]] || { echo "已取消"; return; }
+  dify_init_env; dify_compose down -v --remove-orphans
+}
+
 MODE="${1:-}"
 case "$MODE" in
+  dify-up)    dify_up ;;
+  dify-down)  dify_init_env; dify_compose down ;;
+  dify-clean) dify_clean ;;
+  dify-logs)  dify_init_env; dify_compose logs --tail 200 ;;
   build)  init_runtime; compose --profile tools build comfyui meshgen blender orchestrator models ;;
   models) init_runtime; compose --profile tools run --rm models "/manifests/$PROFILE.txt" ;;
   run)    init_runtime; do_run ;;
@@ -115,5 +156,5 @@ case "$MODE" in
   stop)   init_runtime; compose down ;;
   logs)   init_runtime; compose logs --tail 200 ;;
   doctor) init_runtime; do_doctor ;;
-  *) echo "用法: $0 <build|models|run|smoke|stop|logs|doctor>"; exit 2 ;;
+  *) echo "用法: $0 <build|models|run|smoke|stop|logs|doctor|dify-up|dify-down|dify-clean|dify-logs>"; exit 2 ;;
 esac

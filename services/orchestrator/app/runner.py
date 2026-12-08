@@ -21,6 +21,8 @@ P4 特效序列帧（kind=vfx）额外的步骤：
     drive_frames      程序化生成驱动帧（周期噪声，首尾循环）并以网格图上传
     comfyui_generate  分块图生图（note 里有每块耗时）；整批共享同一份初始噪声
     flipbook_pack     驱动遮罩压黑背景 → 裁边对齐 → 亮度转 Alpha → 拼图集 + 预览 GIF
+P6 批量出图（kind=concept_txt）：preflight → upload_inputs（风格参考）→ comfyui_generate → download_outputs
+    → write_exchange；审核等待记为 review_wait，UE 后台入库记为 ue_autoimport。
 UE 侧的 ue_capture / ue_upload / ue_import 由 UE 通过 POST /jobs/{id}/timings 回报。
 """
 
@@ -46,8 +48,9 @@ from .comfy import ComfyClient, ComfyError
 from .config import Settings
 from .jobs import JobStore, now_iso
 from .timings import TimingStore
-from .workflows import (VFX_WORKFLOW, ConceptParams, MeshParams, TextureParams, VfxParams, build_concept,
-                        build_texture, build_vfx_frames, load_template, required_models, resolve_workflow)
+from .workflows import (VFX_WORKFLOW, ConceptParams, ConceptTxtParams, MeshParams, TextureParams, VfxParams,
+                        build_concept, build_concept_txt, build_texture, build_vfx_frames, load_template,
+                        required_models, resolve_workflow)
 
 log = logging.getLogger("artflow.runner")
 
@@ -101,8 +104,10 @@ class JobRunner:
         return Path(self.settings.exchange_dir) / "jobs" / job_id
 
     # ------------------------------------------------------------ 提交 / 取消
-    def submit(self, kind: str, params: dict[str, Any], inputs: dict[str, bytes] | None = None) -> dict:
-        job_id = new_job_id(kind)
+    def submit(self, kind: str, params: dict[str, Any], inputs: dict[str, bytes] | None = None,
+               job_id: str | None = None, batch_id: str | None = None, review: str | None = None) -> dict:
+        """job_id 不传就自动生成；批量出图传确定性的 job_id（见 batch.py），调用方负责去重。"""
+        job_id = job_id or new_job_id(kind)
         if params.get("seed") is None:
             params["seed"] = random.randint(0, 2**31 - 1)
         # 输入先落盘再入队：orchestrator 重启后 queued 任务还能继续跑
@@ -111,9 +116,24 @@ class JobRunner:
             in_dir.mkdir(parents=True, exist_ok=True)
             for role, data in inputs.items():
                 (in_dir / f"{role}.png").write_bytes(data)
-        job = self.jobs.create(job_id, kind, params.get("asset", ""), params)
+        job = self.jobs.create(job_id, kind, params.get("asset", ""), params, batch_id, review)
         self.queue.put_nowait(job_id)
         return job
+
+    def requeue(self, job_id: str, params: dict[str, Any] | None = None) -> dict:
+        """同一个 job_id 重新排队（批量出图的单张重跑 / 打回重画）。旧产物会被新结果覆盖。"""
+        fields: dict[str, Any] = dict(status="queued", created_at=now_iso(), started_at=None, ended_at=None,
+                                      error=None, outputs=[], workflow=None, imported_at=None,
+                                      import_info=None, claimed_by=None, claimed_at=None,
+                                      import_attempts=0, import_error=None)
+        job = self.jobs.get(job_id)
+        if job and job.get("batch_id"):
+            fields.update(review="pending", reviewed_at=None)
+        if params is not None:
+            fields["params"] = params
+        self.jobs.update(job_id, **fields)
+        self.queue.put_nowait(job_id)
+        return self.jobs.get(job_id)
 
     async def cancel(self, job_id: str) -> str:
         job = self.jobs.get(job_id)
@@ -162,6 +182,8 @@ class JobRunner:
                 outputs, workflow = await self._run_concept(job)
             elif job["kind"] == "texture":
                 outputs, workflow = await self._run_texture(job)
+            elif job["kind"] == "concept_txt":
+                outputs, workflow = await self._run_concept_txt(job)
             elif job["kind"] == "mesh":
                 outputs, workflow = await self._run_mesh(job)
             elif job["kind"] == "vfx":
@@ -316,6 +338,45 @@ class JobRunner:
         meta["ArtFlow.StyleRef"] = style_name or "none"
         meta["ArtFlow.Controls"] = (f"depth={p.depth_strength} lineart={p.lineart_strength} "
                                     f"normal={p.normal_strength}")
+        outputs = [{"role": "concept", "file": f"{name}.png", "name": name, "usage": "diffuse"}]
+        files = {f"{name}.png": images[0]}
+        return self._write_exchange(job, workflow, files, outputs, meta), workflow
+
+    # ------------------------------------------------------------ P6 纯文本概念图（批量出图里的一张）
+    async def _run_concept_txt(self, job: dict) -> tuple[list[dict], str]:
+        job_id, asset = job["job_id"], job["asset"]
+        p = ConceptTxtParams(**job["params"])
+        workflow, fallback = resolve_workflow(self.settings, "concept_txt")
+        template = load_template(self.settings, workflow)
+        style_name, style_bytes = refs.resolve(self.settings.refs_dir, p.style_ref)
+        if style_name == refs.PLACEHOLDER and p.style_ref != refs.PLACEHOLDER:
+            # 没有真正的风格参考时，占位图只做很弱的统一，避免把灰色占位图的「风格」画进去
+            p.style_weight = min(p.style_weight, refs.PLACEHOLDER_WEIGHT)
+        probe = build_concept_txt(template, self.settings, p, p.seed, "x.png" if style_bytes else None, job_id)
+        await self._preflight(job_id, asset, probe)
+
+        style_path = None
+        if style_bytes:
+            with self.store.timed(job_id, "upload_inputs", asset) as t:
+                style_path = await self.comfy.upload_image(style_bytes, "style.png", f"artflow/{job_id}")
+                t.note = f"风格参考 {style_name}"
+        wf = build_concept_txt(template, self.settings, p, p.seed, style_path, job_id)
+        w, h = p.width or self.settings.gen_width, p.height or self.settings.gen_height
+        note = (f"{w}x{h} steps={p.steps or self.settings.gen_steps} seed={p.seed} "
+                f"style={style_name or 'none'}@{p.style_weight if style_name else 0}")
+        images = await self._generate(job_id, asset, wf, note)
+
+        name = f"T_{asset}_Concept_D"
+        meta = self._base_meta(job, workflow, fallback)
+        meta["ArtFlow.Prompt"] = p.full_prompt()
+        meta["ArtFlow.StyleRef"] = style_name or "none"
+        meta["ArtFlow.BatchId"] = p.batch_id
+        meta["ArtFlow.Item"] = p.item_name or asset
+        if p.note_zh:
+            meta["ArtFlow.ItemNote"] = p.note_zh
+        batch = self.jobs.get_batch(p.batch_id) if p.batch_id else None
+        if batch and batch.get("requirement"):
+            meta["ArtFlow.Requirement"] = batch["requirement"][:500]
         outputs = [{"role": "concept", "file": f"{name}.png", "name": name, "usage": "diffuse"}]
         files = {f"{name}.png": images[0]}
         return self._write_exchange(job, workflow, files, outputs, meta), workflow

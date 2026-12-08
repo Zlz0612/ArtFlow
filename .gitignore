@@ -46,3 +46,8 @@ ue/ArtFlowDemo/Content/Developers/
 
 # ---- P2 生成结果（每次运行都会产生，按 job_id 可从 orchestrator 重新导入，不进仓库）----
 ue/ArtFlowDemo/Content/ArtFlow/Generated/
+
+# ---- P6 Dify（官方 compose 在 services/dify/upstream，运行时生成的配置与数据不进仓库）----
+services/dify/upstream/.env
+services/dify/upstream/volumes/certbot/
+services/dify/upstream/nginx/conf.d/default.conf

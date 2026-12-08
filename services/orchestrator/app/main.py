@@ -21,12 +21,25 @@ P3（图生 3D）：
 P4（特效序列帧）：
 - POST /vfx                    JSON（VfxParams）→ job：驱动帧 → 逐帧图生图 → Flipbook 图集 + 元数据
 - GET  /vfx/presets            可用预设及默认参数（UE 面板下拉框用）
+P6（需求单批量出图 → 审核 → 自动入库）：
+- POST /batch/concepts         JSON（BatchRequest）→ 批次；幂等：同 batch_id / 同内容重复提交返回已有任务
+- GET  /batch                  最近的批次
+- GET  /batch/{id}             批次状态 + 每张图（审核页数据源）
+- POST /batch/{id}/review      通过 / 打回（可带备注、可顺带重画）
+- POST /batch/{id}/items/{job_id}/retry   单张重跑（失败 / 打回 / 入库失败）
+- GET  /review/{id}            审核页（HTML）
+- GET  /jobs/{id}/thumb        缩略图（256px JPEG）
+- GET  /imports/pending?source=review     审核通过、还没入库的任务（UE 后台拉取器用）
+- POST /imports/{job_id}/claim            领取（租约），防止两台编辑器重复入库
+- POST /imports/{job_id}/report           导入结果回报（成功 / 失败 + UE 侧耗时）
 """
 
 from __future__ import annotations
 
+import asyncio
 import copy
 import json
+import re
 import logging
 import random
 import uuid
@@ -37,10 +50,13 @@ from typing import Any
 
 import httpx
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, HTMLResponse, Response
+from PIL import Image
 from pydantic import BaseModel, Field, ValidationError
 
 from . import __version__, refs
+from . import batch as batchlib
+from .review_page import render_review_page
 from .comfy import ComfyClient, ComfyError, first_image
 from .config import Settings
 from .jobs import JobStore, now_iso
@@ -78,6 +94,21 @@ class ImportedReport(BaseModel):
     note: str = ""
 
 
+class ClaimRequest(BaseModel):
+    client: str = Field(min_length=1, max_length=120)
+
+
+class ImportReport(BaseModel):
+    client: str = Field("", max_length=120)
+    ok: bool
+    assets: list[str] = []
+    folder: str = ""
+    note: str = Field("", max_length=500)
+    error: str = Field("", max_length=2000)
+    timings: list[ClientTiming] = []
+
+
+_BATCH_ID_RE = re.compile(r"^batch_[A-Za-z0-9_]{1,40}$")
 MAX_UPLOAD_BYTES = 16 * 1024 * 1024
 PNG_MAGIC = bytes([0x89, 0x50, 0x4E, 0x47])
 JPG_MAGIC = bytes([0xFF, 0xD8])
@@ -351,8 +382,103 @@ def create_app(settings: Settings | None = None, comfy: ComfyClient | None = Non
         return FileResponse(path, media_type="image/png" if name.endswith(".png") else None)
 
     @app.get("/imports/pending")
-    async def imports_pending() -> list[dict[str, Any]]:
-        return [job_view(j) for j in jobs.pending_imports()]
+    async def imports_pending(source: str | None = None) -> list[dict[str, Any]]:
+        return [job_view(j) for j in jobs.pending_imports(source)]
+
+    @app.post("/imports/{job_id}/claim")
+    async def claim_import(job_id: str, req: ClaimRequest) -> dict[str, Any]:
+        ok, job = jobs.claim(job_id, req.client, settings.import_lease_s)
+        if job is None:
+            raise HTTPException(404, f"没有任务 {job_id}")
+        if not ok:
+            why = ("已入库" if job.get("imported_at") else
+                   f"已被 {job.get('claimed_by')} 领取" if job.get("claimed_by") else
+                   f"状态 {job['status']} / 审核 {job.get('review')}，不在待导入队列")
+            raise HTTPException(409, why)
+        return job_view(job)
+
+    @app.post("/imports/{job_id}/report")
+    async def report_import(job_id: str, rep: ImportReport) -> dict[str, Any]:
+        job = get_job_or_404(job_id)
+        for t in rep.timings:
+            store.record(job_id=job_id, step=t.step, asset=job["asset"], started_at=t.started_at,
+                         ended_at=t.ended_at, duration_s=t.duration_s, ok=t.ok, retries=t.retries,
+                         manual_fix_s=t.manual_fix_s, note=t.note)
+        if rep.ok:
+            # 幂等：重复回报只更新导入信息，imported_at 保持第一次的值
+            jobs.update(job_id, imported_at=job.get("imported_at") or now_iso(),
+                        import_info={"assets": rep.assets, "folder": rep.folder, "note": rep.note,
+                                     "client": rep.client},
+                        claimed_by=None, claimed_at=None, import_error=None)
+        else:
+            jobs.update(job_id, import_attempts=(job.get("import_attempts") or 0) + 1,
+                        import_error=rep.error[:500] or "未知错误", claimed_by=None, claimed_at=None)
+        return job_view(jobs.get(job_id))
+
+    @app.get("/jobs/{job_id}/thumb")
+    async def job_thumb(job_id: str) -> Response:
+        job = get_job_or_404(job_id)
+        out = next((o for o in job.get("outputs") or [] if o["file"].endswith(".png")), None)
+        if out is None:
+            raise HTTPException(404, "没有图片产物")
+        src = runner.job_dir(job_id) / out["file"]
+        thumb = runner.job_dir(job_id) / "_thumb.jpg"
+        if not thumb.is_file() or thumb.stat().st_mtime < src.stat().st_mtime:
+            def _make() -> None:
+                with Image.open(src) as im:
+                    im = im.convert("RGB")
+                    im.thumbnail((384, 384))
+                    im.save(thumb, "JPEG", quality=85)
+            await asyncio.to_thread(_make)
+        return FileResponse(thumb, media_type="image/jpeg", headers={"Cache-Control": "no-cache"})
+
+    # ================================================================ P6：批量出图 + 审核
+    def batch_or_404(batch_id: str) -> dict[str, Any]:
+        b = jobs.get_batch(batch_id) if _BATCH_ID_RE.match(batch_id) else None
+        if b is None:
+            raise HTTPException(404, f"没有批次 {batch_id}")
+        return b
+
+    @app.post("/batch/concepts")
+    async def submit_batch(req: batchlib.BatchRequest, response: Response) -> dict[str, Any]:
+        try:
+            batch_id, created, new_ids = batchlib.submit_batch(req, jobs, runner, store)
+        except batchlib.BatchConflict as exc:
+            raise HTTPException(409, str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        response.status_code = 202 if new_ids else 200
+        view = batchlib.batch_view(jobs.get_batch(batch_id), jobs.batch_jobs(batch_id), settings.public_url)
+        return {**view, "created": created, "new_jobs": new_ids, "deduplicated": not new_ids}
+
+    @app.get("/batch")
+    async def list_batches(limit: int = 20) -> list[dict[str, Any]]:
+        return jobs.list_batches(limit)
+
+    @app.get("/batch/{batch_id}")
+    async def get_batch(batch_id: str) -> dict[str, Any]:
+        return batchlib.batch_view(batch_or_404(batch_id), jobs.batch_jobs(batch_id), settings.public_url)
+
+    @app.post("/batch/{batch_id}/review")
+    async def review_batch(batch_id: str, action: batchlib.ReviewAction) -> dict[str, Any]:
+        batch_or_404(batch_id)
+        results = batchlib.apply_review(action, batch_id, jobs, runner, store)
+        return {"batch_id": batch_id, "results": results}
+
+    @app.post("/batch/{batch_id}/items/{job_id}/retry")
+    async def retry_batch_item(batch_id: str, job_id: str) -> dict[str, Any]:
+        batch_or_404(batch_id)
+        try:
+            return job_view(batchlib.retry_item(job_id, batch_id, jobs, runner))
+        except KeyError as exc:
+            raise HTTPException(404, f"批次里没有 {job_id}") from exc
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from exc
+
+    @app.get("/review/{batch_id}", response_class=HTMLResponse)
+    async def review_page(batch_id: str) -> HTMLResponse:
+        batch_or_404(batch_id)
+        return HTMLResponse(render_review_page(batch_id))
 
     @app.get("/refs")
     async def list_style_refs() -> dict[str, Any]:

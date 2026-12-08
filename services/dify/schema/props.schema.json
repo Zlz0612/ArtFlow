@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://artflow.local/schema/props.schema.json",
+  "title": "ArtFlow 需求单拆解结果（Dify LLM 节点的固定输出格式）",
+  "description": "由 nodes/validate_props.py 在 Dify 里校验，orchestrator 的 BatchItem 再校验一次。两边规则保持一致。",
+  "type": "object",
+  "required": ["items"],
+  "additionalProperties": false,
+  "properties": {
+    "style": {
+      "type": "string",
+      "maxLength": 300,
+      "description": "统一风格词（英文），接在每个道具 prompt 后面；用户在开始节点填了风格时以用户为准"
+    },
+    "items": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 12,
+      "items": {
+        "type": "object",
+        "required": ["name", "name_zh", "prompt"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string", "pattern": "^[A-Z][A-Za-z0-9]{1,31}$", "description": "英文资产名，PascalCase，不带 T_ / SM_ 前缀；同一批里不重复（忽略大小写）" },
+          "name_zh": { "type": "string", "minLength": 1, "maxLength": 20, "description": "中文名，审核页显示" },
+          "prompt": { "type": "string", "minLength": 10, "maxLength": 600, "description": "英文出图描述：外形、材质、磨损、细节；只描述这一个物体" },
+          "negative": { "type": "string", "maxLength": 400, "description": "可选：额外的负面词" },
+          "size": { "enum": ["small", "medium", "large"], "description": "大致体量：手持 / 家具 / 大型" }
+        }
+      }
+    }
+  }
+}

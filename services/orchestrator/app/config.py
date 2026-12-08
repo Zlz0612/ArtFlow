@@ -48,6 +48,10 @@ class Settings:
     blender_url: str = "http://blender:8191"
     work_dir: Path = Path("/work")          # 与 blender 容器共享的工作卷
     mesh_timeout_s: float = 1800.0
+    # ---- P6 批量出图 / 审核 ----
+    # 审核链接里用的地址：浏览器从宿主机访问（Dify 在容器里调 orchestrator 用 host.docker.internal，但链接给人看）
+    public_url: str = "http://127.0.0.1:8765"
+    import_lease_s: float = 600.0        # UE 领取导入任务的租约；编辑器崩了 10 分钟后别人可以接手
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -80,4 +84,6 @@ class Settings:
             blender_url=_env("BLENDER_URL", "http://blender:8191").rstrip("/"),
             work_dir=Path(_env("ARTFLOW_WORK_DIR", "/work")),
             mesh_timeout_s=float(_env("MESH_TIMEOUT_S", "1800")),
+            public_url=_env("ARTFLOW_PUBLIC_URL", "http://127.0.0.1:8765").rstrip("/"),
+            import_lease_s=float(_env("IMPORT_LEASE_S", "600")),
         )

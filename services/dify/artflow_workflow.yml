@@ -1,0 +1,790 @@
+# 由 services/dify/build_dsl.py 生成；在 Dify 里改过后可直接用「导出 DSL」覆盖本文件
+app:
+  name: ArtFlow 需求单 → 批量概念图
+  mode: workflow
+  icon: 🎨
+  icon_background: '#FFEAD5'
+  description: 美术需求单 → LLM 拆成结构化提示词（固定 JSON schema，失败自动重试）→ orchestrator 批量出图 → 返回审核链接
+  use_icon_as_answer_icon: false
+kind: app
+version: 0.7.0
+dependencies: []
+workflow:
+  conversation_variables: []
+  environment_variables:
+  - id: env-orchestrator-url
+    name: ORCHESTRATOR_URL
+    value_type: string
+    value: http://host.docker.internal:8765
+    description: orchestrator 地址（从 Dify 容器访问宿主机）。SSRF 代理已在 services/dify/dify.env.template 放行 host.docker.internal
+  features:
+    file_upload:
+      enabled: false
+    opening_statement: ''
+    retriever_resource:
+      enabled: false
+    sensitive_word_avoidance:
+      enabled: false
+    speech_to_text:
+      enabled: false
+    suggested_questions: []
+    suggested_questions_after_answer:
+      enabled: false
+    text_to_speech:
+      enabled: false
+      language: ''
+      voice: ''
+  graph:
+    nodes:
+    - data:
+        desc: ''
+        selected: false
+        title: 需求单
+        type: start
+        variables:
+        - variable: requirement
+          label: 需求单（自然语言）
+          type: paragraph
+          required: true
+          max_length: 4000
+          options: []
+        - variable: style
+          label: 统一风格（英文，可空）
+          type: text-input
+          required: false
+          max_length: 300
+          options: []
+        - variable: variants
+          label: 每个道具出几张（1–4）
+          type: number
+          required: false
+          options: []
+      id: start
+      position:
+        x: 30
+        y: 300
+      positionAbsolute:
+        x: 30
+        y: 300
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 244
+      height: 90
+    - data:
+        desc: ''
+        selected: false
+        title: 记录开始时间
+        type: code
+        code_language: python3
+        code: "\"\"\"Dify 代码节点：记下开始时间，最后算出「LLM 拆解」这一段的耗时。\"\"\"\n\nimport time\n\n\ndef main() -> dict:\n    return {\"t0\"\
+          : time.time()}\n"
+        variables: []
+        outputs:
+          t0:
+            type: number
+            children: null
+      id: clock
+      position:
+        x: 330
+        y: 300
+      positionAbsolute:
+        x: 330
+        y: 300
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 244
+      height: 90
+    - data:
+        desc: ''
+        selected: false
+        title: LLM 拆解（schema 校验失败自动重试）
+        type: loop
+        start_node_id: decompose_loopstart
+        loop_count: 3
+        logical_operator: and
+        break_conditions:
+        - id: ok-ge-1
+          comparison_operator: ≥
+          value: '1'
+          varType: number
+          variable_selector:
+          - decompose_loop
+          - ok
+        loop_variables:
+        - id: lv-ok
+          label: ok
+          var_type: number
+          value_type: constant
+          value: '0'
+        - id: lv-items
+          label: items_json
+          var_type: string
+          value_type: constant
+          value: ''
+        - id: lv-style
+          label: style
+          var_type: string
+          value_type: constant
+          value: ''
+        - id: lv-errors
+          label: errors
+          var_type: string
+          value_type: constant
+          value: ''
+        - id: lv-attempts
+          label: attempts
+          var_type: number
+          value_type: constant
+          value: '0'
+        width: 1000
+        height: 260
+      id: decompose_loop
+      position:
+        x: 630
+        y: 300
+      positionAbsolute:
+        x: 630
+        y: 300
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 1000
+      height: 260
+      zIndex: 1
+    - data:
+        desc: ''
+        isInLoop: true
+        selected: false
+        title: ''
+        type: loop-start
+      draggable: false
+      height: 48
+      id: decompose_loopstart
+      parentId: decompose_loop
+      position:
+        x: 60
+        y: 90
+      positionAbsolute:
+        x: 690
+        y: 390
+      selectable: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom-loop-start
+      width: 44
+      zIndex: 1002
+    - data:
+        desc: ''
+        selected: false
+        title: 拆成结构化提示词
+        type: llm
+        model:
+          provider: langgenius/deepseek/deepseek
+          name: deepseek-chat
+          mode: chat
+          completion_params:
+            temperature: 0.4
+            max_tokens: 4096
+        prompt_template:
+        - role: system
+          text: '你是游戏美术组的资产策划。把美术需求单拆成「道具概念图」清单，交给 SDXL 出图。
+
+
+            只输出一个 JSON 对象，不要任何解释，不要 Markdown 代码块。格式（固定 schema）：
+
+            {"style": "<统一风格词，英文>", "items": [{"name": "<PascalCase 英文资产名>", "name_zh": "<中文名>", "prompt": "<英文出图描述>", "negative":
+            "<可选，英文>", "size": "small|medium|large"}]}
+
+
+            规则：
+
+            1. 需求里写了数量就严格按数量；没写就给 6 个。最多 12 个。
+
+            2. name：PascalCase 英文，字母开头、只含字母数字、2–32 字符，不要 T_ / SM_ 前缀，同一批不重复。例：Tankard、AleBarrel、WallTorch。
+
+            3. prompt：英文，40–80 个词，只描述这一个物体：外形轮廓、主要材质、磨损 / 做旧、关键细节、颜色。不要写场景、人物、背景、镜头和画质词（系统会自动加「单个道具、居中、纯色背景」）。
+
+            4. 同一批道具要能放进同一个场景：时代、材质语言、做旧程度一致；彼此在外形上要有区分度。
+
+            5. style：一句英文风格词，例如 "medieval fantasy, hand-painted stylized, warm palette"。
+
+            6. size：small=手持物件，medium=家具 / 半人高，large=大型摆件。'
+        - role: user
+          text: '需求单：
+
+            {{#start.requirement#}}
+
+
+            用户指定的风格（可能为空，为空时由你在 style 里给出）：{{#start.style#}}
+
+
+            上一轮输出的问题（第一轮为空；不为空时逐条改正，其余保持不变）：
+
+            {{#decompose_loop.errors#}}'
+        vision:
+          enabled: false
+          configs:
+            variable_selector: []
+        memory:
+          enabled: false
+          window:
+            enabled: false
+            size: 10
+        context:
+          enabled: false
+          variable_selector: []
+        structured_output:
+          enabled: false
+        retry_config:
+          enabled: true
+          max_retries: 2
+          retry_interval: 2000
+        isInLoop: true
+        loop_id: decompose_loop
+      id: llm_decompose
+      position:
+        x: 160
+        y: 70
+      positionAbsolute:
+        x: 160
+        y: 70
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 244
+      height: 90
+      parentId: decompose_loop
+      zIndex: 1002
+    - data:
+        desc: ''
+        selected: false
+        title: 校验 JSON schema
+        type: code
+        code_language: python3
+        code: "\"\"\"Dify 代码节点：校验 LLM 拆出的道具清单（固定 JSON schema：../schema/props.schema.json）。\n\n在 Dify 的 Loop 节点里运行：LLM → 本节点\
+          \ → 变量赋值。ok=1 时跳出循环；ok=0 时 errors 会回填到下一轮\nLLM 的提示词里，让它照着错误改（最多 3 轮）。规则与 orchestrator 的 BatchItem 一致，\n在这里先拦住，避免把不合格的数据打到出图服务上才发现。\n\
+          \n约束：Dify 沙箱里只用标准库（json / re）；入口必须是 main()，返回 dict。\n\"\"\"\n\nimport json\nimport re\n\nNAME_RE = re.compile(r\"\
+          ^[A-Z][A-Za-z0-9]{1,31}$\")\nCJK_RE = re.compile(r\"[㐀-鿿]\")\nSIZES = (\"small\", \"medium\", \"large\")\nMAX_ITEMS\
+          \ = 12\n\n\ndef _extract_json(text: str):\n    \"\"\"LLM 常把 JSON 包在 ```json ... ``` 里，或者前后带一句话：取第一个 { 到最后一个 }。\"\
+          \"\"\n    t = (text or \"\").strip()\n    fence = re.search(r\"```(?:json)?\\s*(.*?)```\", t, re.S)\n    if fence:\n\
+          \        t = fence.group(1).strip()\n    start, end = t.find(\"{\"), t.rfind(\"}\")\n    if start < 0 or end <=\
+          \ start:\n        raise ValueError(\"输出里没有 JSON 对象\")\n    return json.loads(t[start:end + 1])\n\n\ndef check(data)\
+          \ -> list:\n    errors = []\n    if not isinstance(data, dict):\n        return [\"顶层必须是 JSON 对象 {\\\"items\\\"\
+          : [...], \\\"style\\\": \\\"...\\\"}\"]\n    items = data.get(\"items\")\n    if not isinstance(items, list) or\
+          \ not items:\n        return [\"缺少非空数组 items\"]\n    if len(items) > MAX_ITEMS:\n        errors.append(f\"items\
+          \ 最多 {MAX_ITEMS} 个，现在 {len(items)} 个\")\n    style = data.get(\"style\", \"\")\n    if not isinstance(style, str)\
+          \ or len(style) > 300 or CJK_RE.search(style or \"\"):\n        errors.append(\"style 必须是 300 字符以内的英文\")\n    seen\
+          \ = set()\n    for i, it in enumerate(items):\n        p = f\"items[{i}]\"\n        if not isinstance(it, dict):\n\
+          \            errors.append(f\"{p} 必须是对象\")\n            continue\n        name = it.get(\"name\", \"\")\n      \
+          \  if not isinstance(name, str) or not NAME_RE.match(name):\n            errors.append(f\"{p}.name='{name}' 必须是\
+          \ PascalCase 英文（字母开头、只含字母数字、2–32 字符），如 WoodenStool\")\n        elif name.lower() in seen:\n            errors.append(f\"\
+          {p}.name='{name}' 重复\")\n        else:\n            seen.add(name.lower())\n        zh = it.get(\"name_zh\", \"\"\
+          )\n        if not isinstance(zh, str) or not zh or len(zh) > 20:\n            errors.append(f\"{p}.name_zh 必须是 1–20\
+          \ 字的中文名\")\n        prompt = it.get(\"prompt\", \"\")\n        if not isinstance(prompt, str) or not 10 <= len(prompt)\
+          \ <= 600:\n            errors.append(f\"{p}.prompt 必须是 10–600 字符的英文描述\")\n        elif CJK_RE.search(prompt):\n\
+          \            errors.append(f\"{p}.prompt 里有中文，出图模型只认英文\")\n        neg = it.get(\"negative\", \"\")\n        if\
+          \ not isinstance(neg, str) or len(neg) > 400:\n            errors.append(f\"{p}.negative 必须是 400 字符以内的字符串\")\n \
+          \       if it.get(\"size\", \"medium\") not in SIZES:\n            errors.append(f\"{p}.size 只能是 {'/'.join(SIZES)}\"\
+          )\n        extra = set(it) - {\"name\", \"name_zh\", \"prompt\", \"negative\", \"size\"}\n        if extra:\n  \
+          \          errors.append(f\"{p} 有多余字段 {sorted(extra)}\")\n    return errors\n\n\ndef main(llm_text: str) -> dict:\n\
+          \    try:\n        data = _extract_json(llm_text)\n    except (ValueError, json.JSONDecodeError) as exc:\n     \
+          \   return {\"ok\": 0, \"items_json\": \"\", \"style\": \"\", \"errors\": f\"不是合法 JSON：{exc}\"}\n    errors = check(data)\n\
+          \    if errors:\n        return {\"ok\": 0, \"items_json\": \"\", \"style\": \"\", \"errors\": \"\\n\".join(errors[:20])}\n\
+          \    items = [{\"name\": it[\"name\"], \"name_zh\": it[\"name_zh\"], \"prompt\": it[\"prompt\"].strip(),\n     \
+          \         \"negative\": it.get(\"negative\", \"\"), \"size\": it.get(\"size\", \"medium\")} for it in data[\"items\"\
+          ]]\n    return {\"ok\": 1, \"items_json\": json.dumps(items, ensure_ascii=False), \"style\": data.get(\"style\"\
+          , \"\"),\n            \"errors\": \"\"}\n"
+        variables:
+        - variable: llm_text
+          value_selector:
+          - llm_decompose
+          - text
+          value_type: string
+        outputs:
+          ok:
+            type: number
+            children: null
+          items_json:
+            type: string
+            children: null
+          style:
+            type: string
+            children: null
+          errors:
+            type: string
+            children: null
+        isInLoop: true
+        loop_id: decompose_loop
+      id: validate
+      position:
+        x: 460
+        y: 70
+      positionAbsolute:
+        x: 460
+        y: 70
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 244
+      height: 90
+      parentId: decompose_loop
+      zIndex: 1002
+    - data:
+        desc: ''
+        selected: false
+        title: 写回循环变量
+        type: assigner
+        version: '2'
+        items:
+        - variable_selector:
+          - decompose_loop
+          - ok
+          input_type: variable
+          operation: over-write
+          value:
+          - validate
+          - ok
+        - variable_selector:
+          - decompose_loop
+          - items_json
+          input_type: variable
+          operation: over-write
+          value:
+          - validate
+          - items_json
+        - variable_selector:
+          - decompose_loop
+          - style
+          input_type: variable
+          operation: over-write
+          value:
+          - validate
+          - style
+        - variable_selector:
+          - decompose_loop
+          - errors
+          input_type: variable
+          operation: over-write
+          value:
+          - validate
+          - errors
+        - variable_selector:
+          - decompose_loop
+          - attempts
+          input_type: constant
+          operation: +=
+          value: 1
+        isInLoop: true
+        loop_id: decompose_loop
+      id: assign
+      position:
+        x: 740
+        y: 70
+      positionAbsolute:
+        x: 740
+        y: 70
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 244
+      height: 90
+      parentId: decompose_loop
+      zIndex: 1002
+    - data:
+        desc: ''
+        selected: false
+        title: 拆解成功？
+        type: if-else
+        cases:
+        - case_id: 'true'
+          id: 'true'
+          logical_operator: and
+          conditions:
+          - id: c-ok
+            comparison_operator: ≥
+            value: '1'
+            varType: number
+            variable_selector:
+            - decompose_loop
+            - ok
+      id: if_ok
+      position:
+        x: 1700
+        y: 300
+      positionAbsolute:
+        x: 1700
+        y: 300
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 244
+      height: 90
+    - data:
+        desc: ''
+        selected: false
+        title: 拼批量出图请求
+        type: code
+        code_language: python3
+        code: "\"\"\"Dify 代码节点：把校验过的道具清单拼成 orchestrator POST /batch/concepts 的请求体。\n\n- batch_id 用 Dify 的 workflow_run_id：同一次运行里\
+          \ HTTP 节点重试（超时、网络抖动）会带同一个 batch_id，\n  orchestrator 按 batch_id + 序号去重，不会重复出图；\n- 用户填的风格词优先，没填才用 LLM 建议的；\n- llm\
+          \ 字段把「拆解」这一步的耗时和重试次数带给 orchestrator 记进耗时表（step=llm_decompose）。\n\"\"\"\n\nimport json\nimport time\n\n\ndef main(items_json:\
+          \ str, requirement: str, style_in: str, style_llm: str, variants: float,\n         run_id: str, t0: float, attempts:\
+          \ float) -> dict:\n    items = json.loads(items_json)\n    try:\n        v = int(variants or 1)\n    except (TypeError,\
+          \ ValueError):\n        v = 1\n    body = {\n        \"batch_id\": run_id,\n        \"requirement\": requirement,\n\
+          \        \"style\": (style_in or \"\").strip() or (style_llm or \"\").strip(),\n        \"items\": items,\n    \
+          \    \"variants\": max(1, min(4, v)),\n        \"source\": \"dify\",\n        \"llm\": {\"model\": \"dify\", \"\
+          attempts\": max(1, int(attempts or 1)),\n                \"duration_s\": round(max(0.0, time.time() - float(t0 or\
+          \ time.time())), 2)},\n    }\n    return {\"body\": json.dumps(body, ensure_ascii=False), \"count\": len(items)\
+          \ * body[\"variants\"]}\n"
+        variables:
+        - variable: items_json
+          value_selector:
+          - decompose_loop
+          - items_json
+          value_type: string
+        - variable: requirement
+          value_selector:
+          - start
+          - requirement
+          value_type: string
+        - variable: style_in
+          value_selector:
+          - start
+          - style
+          value_type: string
+        - variable: style_llm
+          value_selector:
+          - decompose_loop
+          - style
+          value_type: string
+        - variable: variants
+          value_selector:
+          - start
+          - variants
+          value_type: number
+        - variable: run_id
+          value_selector:
+          - sys
+          - workflow_run_id
+          value_type: string
+        - variable: t0
+          value_selector:
+          - clock
+          - t0
+          value_type: number
+        - variable: attempts
+          value_selector:
+          - decompose_loop
+          - attempts
+          value_type: number
+        outputs:
+          body:
+            type: string
+            children: null
+          count:
+            type: number
+            children: null
+      id: build_request
+      position:
+        x: 2000
+        y: 200
+      positionAbsolute:
+        x: 2000
+        y: 200
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 244
+      height: 90
+    - data:
+        desc: ''
+        selected: false
+        title: POST /batch/concepts（幂等）
+        type: http-request
+        method: post
+        url: '{{#env.ORCHESTRATOR_URL#}}/batch/concepts'
+        authorization:
+          type: no-auth
+          config: null
+        headers: Content-Type:application/json
+        params: ''
+        body:
+          type: json
+          data:
+          - key: ''
+            type: text
+            value: '{{#build_request.body#}}'
+        timeout:
+          connect: 10
+          read: 60
+          write: 30
+        retry_config:
+          enabled: true
+          max_retries: 3
+          retry_interval: 2000
+      id: submit_batch
+      position:
+        x: 2300
+        y: 200
+      positionAbsolute:
+        x: 2300
+        y: 200
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 244
+      height: 90
+    - data:
+        desc: ''
+        selected: false
+        title: 取审核链接
+        type: code
+        code_language: python3
+        code: "\"\"\"Dify 代码节点：解析 orchestrator 的批量出图响应，产出审核链接。\n\nHTTP 节点本身不会因为 4xx / 5xx 失败，这里检查状态码，不对就抛异常让这个节点标红——\n在 Dify\
+          \ 的运行记录里能直接看到 orchestrator 返回的错误，修好后可以单独重跑这一步。\n\"\"\"\n\nimport json\n\n\ndef main(status_code: float, body: str)\
+          \ -> dict:\n    code = int(status_code or 0)\n    if code not in (200, 202):\n        raise ValueError(f\"orchestrator\
+          \ 返回 HTTP {code}：{(body or '')[:500]}\")\n    data = json.loads(body)\n    c = data.get(\"counts\", {})\n    total\
+          \ = len(data.get(\"items\", []))\n    how = \"（重复提交，已去重，没有重新出图）\" if data.get(\"deduplicated\") else \"\"\n    summary\
+          \ = (f\"已提交 {total} 张概念图{how}，正在出图 {c.get('queued', 0) + c.get('running', 0)} 张。\"\n               f\"打开审核页勾选通过后，UE\
+          \ 会自动入库。\")\n    return {\"review_url\": data[\"review_url\"], \"batch_id\": data[\"batch_id\"], \"summary\": summary}\n"
+        variables:
+        - variable: status_code
+          value_selector:
+          - submit_batch
+          - status_code
+          value_type: number
+        - variable: body
+          value_selector:
+          - submit_batch
+          - body
+          value_type: string
+        outputs:
+          review_url:
+            type: string
+            children: null
+          batch_id:
+            type: string
+            children: null
+          summary:
+            type: string
+            children: null
+      id: parse
+      position:
+        x: 2600
+        y: 200
+      positionAbsolute:
+        x: 2600
+        y: 200
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 244
+      height: 90
+    - data:
+        desc: ''
+        selected: false
+        title: 返回审核链接
+        type: end
+        outputs:
+        - variable: review_url
+          value_selector:
+          - parse
+          - review_url
+          value_type: string
+        - variable: batch_id
+          value_selector:
+          - parse
+          - batch_id
+          value_type: string
+        - variable: summary
+          value_selector:
+          - parse
+          - summary
+          value_type: string
+        - variable: items_json
+          value_selector:
+          - decompose_loop
+          - items_json
+          value_type: string
+      id: end_ok
+      position:
+        x: 2900
+        y: 200
+      positionAbsolute:
+        x: 2900
+        y: 200
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 244
+      height: 90
+    - data:
+        desc: ''
+        selected: false
+        title: 拆解失败
+        type: end
+        outputs:
+        - variable: error
+          value_selector:
+          - decompose_loop
+          - errors
+          value_type: string
+        - variable: attempts
+          value_selector:
+          - decompose_loop
+          - attempts
+          value_type: number
+      id: end_fail
+      position:
+        x: 2000
+        y: 420
+      positionAbsolute:
+        x: 2000
+        y: 420
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 244
+      height: 90
+    edges:
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: start
+        targetType: code
+      id: start-source-clock-target
+      source: start
+      sourceHandle: source
+      target: clock
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: code
+        targetType: loop
+      id: clock-source-decompose_loop-target
+      source: clock
+      sourceHandle: source
+      target: decompose_loop
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: true
+        sourceType: loop-start
+        targetType: llm
+        loop_id: decompose_loop
+      id: decompose_loopstart-source-llm_decompose-target
+      source: decompose_loopstart
+      sourceHandle: source
+      target: llm_decompose
+      targetHandle: target
+      type: custom
+      zIndex: 1002
+    - data:
+        isInIteration: false
+        isInLoop: true
+        sourceType: llm
+        targetType: code
+        loop_id: decompose_loop
+      id: llm_decompose-source-validate-target
+      source: llm_decompose
+      sourceHandle: source
+      target: validate
+      targetHandle: target
+      type: custom
+      zIndex: 1002
+    - data:
+        isInIteration: false
+        isInLoop: true
+        sourceType: code
+        targetType: assigner
+        loop_id: decompose_loop
+      id: validate-source-assign-target
+      source: validate
+      sourceHandle: source
+      target: assign
+      targetHandle: target
+      type: custom
+      zIndex: 1002
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: loop
+        targetType: if-else
+      id: decompose_loop-source-if_ok-target
+      source: decompose_loop
+      sourceHandle: source
+      target: if_ok
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: if-else
+        targetType: code
+      id: if_ok-true-build_request-target
+      source: if_ok
+      sourceHandle: 'true'
+      target: build_request
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: if-else
+        targetType: end
+      id: if_ok-false-end_fail-target
+      source: if_ok
+      sourceHandle: 'false'
+      target: end_fail
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: code
+        targetType: http-request
+      id: build_request-source-submit_batch-target
+      source: build_request
+      sourceHandle: source
+      target: submit_batch
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: http-request
+        targetType: code
+      id: submit_batch-source-parse-target
+      source: submit_batch
+      sourceHandle: source
+      target: parse
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: code
+        targetType: end
+      id: parse-source-end_ok-target
+      source: parse
+      sourceHandle: source
+      target: end_ok
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    viewport:
+      x: 0
+      y: 0
+      zoom: 0.6

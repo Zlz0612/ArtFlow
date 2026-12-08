@@ -8,7 +8,7 @@
 
 import unreal
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 
 
 def log(msg: str) -> None:
@@ -48,6 +48,15 @@ def on_editor_startup() -> None:
             log(f"Agent 工具已注册：{n} 个（5 个 Toolset）")
     except Exception as exc:  # noqa: BLE001
         log_warning(f"Agent 工具注册失败：{exc!r}")
+
+    # P6：后台拉取器（审核通过的图自动入库）。开关存在 Saved/ArtFlow/autoimport.json，默认关闭
+    try:
+        from . import autoimport
+
+        imp = autoimport.get()
+        log(f"自动入库：{'已开启' if imp.enabled else '未开启'}（Tools > ArtFlow：需求单入库面板里切换）")
+    except Exception as exc:  # noqa: BLE001
+        log_warning(f"自动入库启动失败：{exc!r}")
 
     # 后台探测 orchestrator 是否在线，不阻塞编辑器启动；服务没开只是提示，不算错误
     def _report(result: dict) -> None:

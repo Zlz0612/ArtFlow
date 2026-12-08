@@ -1,0 +1,68 @@
+# ArtFlow 对 Dify 官方 compose（upstream/docker-compose.yaml，tag 见 VERSION）的覆盖。
+# 不改官方文件，升级时整体替换 upstream/ 即可；我们的差异全部在这里：
+#   1. 官方用 latest 的三个镜像固定版本号（CLAUDE.md：镜像不用 latest）
+#   2. 数据库 / Redis / 上传文件 / 插件改放 Docker named volume，不绑到 E 盘目录
+#      （Postgres 放在 NTFS 绑定挂载上又慢、权限又容易出问题）
+#   3. 对外端口只绑 127.0.0.1，nginx 用 8090（避开 Unreal MCP 的 8000、IIS 等常用的 80 / 443）
+# 用法：不要直接 docker compose up，用 scripts/Run-ArtFlow.ps1 -Mode DifyUp（见 services/dify/README.md）
+
+services:
+  init_permissions:
+    image: ${DOCKER_REGISTRY_PREFIX:-}busybox:1.38.0
+    volumes: !override
+      - dify_storage:/app/api/storage
+      - dify_plugin:/app/plugin_daemon/storage
+
+  api:
+    volumes: !override
+      - dify_storage:/app/api/storage
+
+  api_websocket:
+    volumes: !override
+      - dify_storage:/app/api/storage
+
+  worker:
+    volumes: !override
+      - dify_storage:/app/api/storage
+
+  worker_knowledge_fs_upgrade:
+    volumes: !override
+      - dify_storage:/app/api/storage
+
+  db_postgres:
+    volumes: !override
+      - dify_db:/var/lib/postgresql/data
+
+  redis:
+    volumes: !override
+      - dify_redis:/data
+
+  sandbox:
+    volumes: !override
+      - dify_sandbox_deps:/dependencies
+      - ./volumes/sandbox/conf:/conf   # 相对路径以第一个 compose 文件（upstream/）为准
+
+  plugin_daemon:
+    volumes: !override
+      - dify_plugin:/app/storage
+    ports: !override
+      - "127.0.0.1:${EXPOSE_PLUGIN_DEBUGGING_PORT:-5003}:${PLUGIN_DEBUGGING_PORT:-5003}"
+
+  ssrf_proxy:
+    image: ${DOCKER_REGISTRY_PREFIX:-}ubuntu/squid:6.6-24.04_beta
+
+  agent_ssrf_proxy:
+    image: ${DOCKER_REGISTRY_PREFIX:-}ubuntu/squid:6.6-24.04_beta
+
+  nginx:
+    image: ${DOCKER_REGISTRY_PREFIX:-}nginx:1.31.10
+    ports: !override
+      - "127.0.0.1:${EXPOSE_NGINX_PORT:-8090}:${NGINX_PORT:-80}"
+      - "127.0.0.1:${EXPOSE_NGINX_SSL_PORT:-8453}:${NGINX_SSL_PORT:-443}"
+
+volumes:
+  dify_storage:
+  dify_plugin:
+  dify_db:
+  dify_redis:
+  dify_sandbox_deps:

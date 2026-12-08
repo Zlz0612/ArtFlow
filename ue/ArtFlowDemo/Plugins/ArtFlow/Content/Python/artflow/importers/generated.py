@@ -37,11 +37,17 @@ _USAGE_SETTINGS = {
 _MI_PARAMS = {"diffuse": "BaseColor", "normal": "Normal", "orm": "ORM"}
 
 
-def job_folder(job_id: str) -> str:
-    """日期取自 job_id（<kind>_<YYYYMMDD>_<HHMMSS>_<hex>），同一个任务重复导入落在同一目录。"""
+def job_folder(job_id: str, created_at: str | None = None) -> str:
+    """日期取自 job_id（<kind>_<YYYYMMDD>_<HHMMSS>_<hex>），同一个任务重复导入落在同一目录。
+    P6 批量任务的 job_id 是 batch_<id>_<序号>，日期改取任务的创建时间（created_at，ISO 格式）。"""
     parts = job_id.split("_")
     ok = len(parts) > 2 and parts[1].isdigit() and len(parts[1]) == 8
-    day = parts[1] if ok else f"{datetime.now():%Y%m%d}"
+    if ok:
+        day = parts[1]
+    elif created_at and len(created_at) >= 10 and created_at[:4].isdigit():
+        day = created_at[:10].replace("-", "")
+    else:
+        day = f"{datetime.now():%Y%m%d}"
     return f"{GENERATED_ROOT}/{day}/{job_id}"
 
 
@@ -108,15 +114,16 @@ def create_prop_instance(folder: str, asset: str, textures: dict[str, unreal.Tex
     return mi
 
 
-def import_job(job: dict, local_files: dict[str, str], validate: bool = True) -> dict:
+def import_job(job: dict, local_files: dict[str, str], validate: bool = True, show_dialog: bool = True) -> dict:
     """job: GET /jobs/{id} 的返回；local_files: {输出文件名: 本地路径}（已下载 / 交换目录里的文件）。
+    show_dialog=False：后台自动入库用，不弹进度对话框打断美术手上的操作。
 
     返回 {"folder", "assets", "duration_s", "validation": {...} | None}。必须在游戏线程调用。
     """
     t0 = time.perf_counter()
     job_id = job["job_id"]
     meta = dict(job.get("metadata") or {})
-    folder = job_folder(job_id)
+    folder = job_folder(job_id, job.get("created_at"))
     outputs = [o for o in job.get("outputs") or [] if o.get("usage") != "debug" and o.get("name")]
     if not outputs:
         raise RuntimeError(f"任务 {job_id} 没有可导入的产物")
@@ -128,7 +135,8 @@ def import_job(job: dict, local_files: dict[str, str], validate: bool = True) ->
         files.append({"local": local, "name": o["name"], "usage": o["usage"]})
 
     with unreal.ScopedSlowTask(3, f"ArtFlow：导入 {job_id}") as task:
-        task.make_dialog(True)
+        if show_dialog:
+            task.make_dialog(True)
         task.enter_progress_frame(1, "导入贴图")
         textures = import_files(files, folder)
         task.enter_progress_frame(1, "设置贴图属性 / metadata")

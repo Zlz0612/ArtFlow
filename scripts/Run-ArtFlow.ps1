@@ -25,10 +25,16 @@
                                 结果 Saved/ArtFlow/p4_selftest.json
                       -Phase P5 Agent 工具：注册数量 / 描述 / dry_run 检查 + Toolset 单元测试，
                                 结果 Saved/ArtFlow/p5_selftest.json
+                      -Phase P6 需求单入库：批量出图 → 审核通过 → 后台拉取器自动入库 → 校验，
+                                结果 Saved/ArtFlow/p6_selftest.json
   -Mode Stop          停止服务（保留数据卷）
   -Mode Logs          查看服务日志
   -Mode ExportModels  把模型卷打包成 tar（拷到另一台机器用）；-Archive 指定路径
   -Mode ImportModels  从 tar 恢复模型卷
+  -Mode DifyUp        启动 Dify（services/dify，官方 compose + ArtFlow 覆盖，http://127.0.0.1:8090），等待健康
+  -Mode DifyDown      停止 Dify（保留数据卷：账号、工作流、模型 Key 都还在）
+  -Mode DifyClean     停止 Dify 并删除它的数据卷（账号 / 工作流 / Key 全部清空，不可恢复）；要输入 yes 确认，加 -Force 跳过
+  -Mode DifyLogs      查看 Dify 日志
 
 .EXAMPLE
   .\scripts\Run-ArtFlow.ps1 -Mode Smoke -WithUE
@@ -36,11 +42,13 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet('Doctor', 'Build', 'Models', 'Run', 'Smoke', 'UETest', 'Stop', 'Logs', 'ExportModels', 'ImportModels')]
+    [ValidateSet('Doctor', 'Build', 'Models', 'Run', 'Smoke', 'UETest', 'Stop', 'Logs', 'ExportModels', 'ImportModels',
+                 'DifyUp', 'DifyDown', 'DifyClean', 'DifyLogs')]
     [string]$Mode,
     [switch]$WithUE,
     [switch]$Quick,
-    [ValidateSet('P1', 'P2', 'P3', 'P4', 'P5')]
+    [switch]$Force,
+    [ValidateSet('P1', 'P2', 'P3', 'P4', 'P5', 'P6')]
     [string]$Phase = 'P1',
     [string]$Archive
 )
@@ -404,6 +412,43 @@ function Invoke-Smoke {
         }
     }
 
+    # ---- P6：需求单批量出图 / 审核 / Dify ----
+    $d = Invoke-Native 'docker' @('run', '--rm', '-v', "${RepoRoot}:/src:ro", '-e', 'PYTHONDONTWRITEBYTECODE=1', '-w', '/src',
+        $pyImage, 'python', '-m', 'unittest', 'discover', '-s', 'services/dify/tests') -Capture
+    $dLine = @($d.Out -split "`n" | Where-Object { $_ -match '^(Ran |OK|FAILED)' }) -join ' '
+    Add-Result 'Dify 代码节点 / DSL 单元测试（容器）' ($d.Code -eq 0) "$dLine"
+    if ($Quick) {
+        Write-Note '跳过 P6 真实批量出图（-Quick）'
+    } else {
+        Write-Note 'P6 真实任务：批量出图 2 张（15 步）→ 重复提交去重 → 审核通过 → 待导入队列（约 1–2 分钟）'
+        $p6 = Invoke-Compose $rt @('exec', '-T', 'orchestrator', 'python', '-m', 'app.p6_smoke') -Capture
+        $p6Line = @($p6.Out -split "`n" | Where-Object { $_.StartsWith('{') }) | Select-Object -Last 1
+        if ($p6Line) {
+            $r = $p6Line | ConvertFrom-Json
+            Add-Result 'P6 批量出图 + 审核' ($p6.Code -eq 0) "$($r.batch_id) 出图 $($r.done)/$($r.items)，去重=$($r.dedup_ok)，待导入 $($r.pending_after_approve)，用时 $($r.batch_wall_s)s"
+        } else {
+            Add-Result 'P6 批量出图 + 审核' $false ((($p6.Out -split "`n") | Select-Object -Last 3) -join ' ')
+        }
+    }
+    if (Test-Path $DifyEnv) {
+        $difyPort = (Read-EnvFile $DifyEnv)['EXPOSE_NGINX_PORT']
+        try {
+            $s = Invoke-RestMethod "http://127.0.0.1:$difyPort/console/api/setup" -TimeoutSec 5
+            Add-Result 'Dify 在线' $true "http://127.0.0.1:$difyPort 初始化=$($s.step)"
+            $ssrf = Invoke-DifyCompose @('exec', '-T', 'api', 'curl', '-s', '-o', '/dev/null', '-w', '%{http_code}', '-x',
+                                         'http://ssrf_proxy:3128', 'http://host.docker.internal:8765/health') -Capture
+            Add-Result 'Dify → orchestrator（经 SSRF 代理）' ($ssrf.Out -eq '200') "HTTP $($ssrf.Out)"
+            if (Get-Cfg $rt.Cfg 'DIFY_APP_KEY' '') {
+                Write-Note 'Dify 工作流真实运行：LLM 拆解 2 个道具 → 批量出图（约 1–3 分钟）'
+                $ds = Invoke-Native 'python' @((Join-Path $RepoRoot 'scripts\dify_smoke.py'), '--quick') -Capture
+                $dsLine = @($ds.Out -split "`n" | Where-Object { $_.StartsWith('{') }) | Select-Object -Last 1
+                Add-Result 'Dify 工作流（LLM → 批量出图）' ($ds.Code -eq 0) "$dsLine"
+            } else {
+                Write-Note '没填 DIFY_APP_KEY，跳过 Dify 工作流真实运行（见 services/dify/README.md）'
+            }
+        } catch { Write-Note 'Dify 没启动，跳过（需要时 -Mode DifyUp）' }
+    }
+
     if ($WithUE) {
         $u = Invoke-UESmoke $rt
         Add-Result 'UE import artflow' $u.Ok $u.Detail
@@ -430,6 +475,7 @@ function Invoke-UETest {
     if ($Phase -eq 'P2') { Invoke-UETestP2 $py $exec; return }
     if ($Phase -eq 'P3') { Invoke-UETestP3 $py $exec; return }
     if ($Phase -eq 'P4') { Invoke-UETestP4 $py $exec; return }
+    if ($Phase -eq 'P6') { Invoke-UETestP6 $py $exec; return }
     if ($Phase -eq 'P5') {
         Write-Step '在已打开的 UE 编辑器里运行 P5 Agent 工具冒烟测试（会重建 /Game/ArtFlow/Tests/Agent）'
         $r = Invoke-Native $py @($exec, '-f', (Join-Path $RepoRoot 'scripts\ue_p5_test.py'))
@@ -466,6 +512,14 @@ function Invoke-UETestP4($Py, $Exec) {
             'artflow.importers.vfx as d, artflow.vfx.niagara as n, artflow.generate as e, artflow.selftest_p4 as t' + "`n" +
             'for m in (a, b, c, n, d, e, t): importlib.reload(m)' + "`n" + 't.start()'
     Invoke-UETestAsync $Py $Exec 'P4' 'p4_selftest.json' $code @()
+}
+
+function Invoke-UETestP6($Py, $Exec) {
+    Write-Step 'P6 端到端：批量出图 2 张 → 审核通过 → 后台拉取器自动入库 → 校验目录 / metadata / 规范 / 回报 / 租约（约 2–3 分钟）'
+    $code = 'import importlib, artflow.client as a, artflow.importers.generated as b, artflow.autoimport as c, ' +
+            'artflow.selftest_p6 as t' + "`n" +
+            'for m in (a, b, c, t): importlib.reload(m)' + "`n" + 't.start()'
+    Invoke-UETestAsync $Py $Exec 'P6' 'p6_selftest.json' $code @()
 }
 
 function Invoke-UETestAsync($Py, $Exec, [string]$Name, [string]$File, [string]$Code, [string[]]$SummaryKeys) {
@@ -521,9 +575,80 @@ function Invoke-ModelArchive([bool]$Export) {
     Write-Ok '完成'
 }
 
+# ---------------------------------------------------------------- Dify（P6）
+# 独立 compose 项目 artflow-dify：官方 upstream/docker-compose.yaml + 我们的 compose.override.yaml。
+# Dify 的服务会把 upstream/.env 当 env_file 读，所以根配置必须放在 upstream/.env（由模板生成，不提交）。
+$DifyDir      = Join-Path $RepoRoot 'services\dify'
+$DifyUpstream = Join-Path $DifyDir 'upstream'
+$DifyEnv      = Join-Path $DifyUpstream '.env'
+
+function New-RandomHex([int]$Bytes = 32) {
+    $b = New-Object byte[] $Bytes
+    [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b)
+    return -join ($b | ForEach-Object { $_.ToString('x2') })
+}
+
+function Initialize-DifyEnv {
+    if (Test-Path $DifyEnv) { return }
+    $cfg = Initialize-DotEnv
+    $pip = Get-Cfg $cfg 'PIP_INDEX_URL' ''
+    if ($pip -eq 'https://pypi.org/simple') { $pip = '' }
+    $lines = foreach ($line in Get-Content (Join-Path $DifyDir 'dify.env.template') -Encoding UTF8) {
+        while ($line.Contains('__RANDOM__')) {
+            $i = $line.IndexOf('__RANDOM__')
+            $line = $line.Substring(0, $i) + (New-RandomHex) + $line.Substring($i + 10)
+        }
+        $line.Replace('__PIP_MIRROR__', $pip)
+    }
+    Write-Utf8NoBom $DifyEnv $lines
+    Write-Note "已生成 $DifyEnv（随机密钥，只在本机；删掉它再运行会重新生成，但已有数据卷里的账号要用旧密钥才能解密）"
+}
+
+function Invoke-DifyCompose([string[]]$ComposeArgs, [switch]$Capture) {
+    $all = @('compose', '-p', 'artflow-dify', '--project-directory', $DifyUpstream,
+             '-f', (Join-Path $DifyUpstream 'docker-compose.yaml'), '-f', (Join-Path $DifyDir 'compose.override.yaml'),
+             '--env-file', $DifyEnv) + $ComposeArgs
+    return Invoke-Native 'docker' $all -Capture:$Capture
+}
+
+function Invoke-DifyUp {
+    Initialize-DifyEnv
+    $port = (Read-EnvFile $DifyEnv)['EXPOSE_NGINX_PORT']
+    if (-not $port) { $port = '8090' }
+    Write-Step "启动 Dify 1.20.0（首次要拉 10 个左右镜像，约 3–4GB）→ http://127.0.0.1:$port"
+    $r = Invoke-DifyCompose @('up', '-d')
+    if ($r.Code -ne 0) { throw 'Dify 启动失败，运行 -Mode DifyLogs 查看日志' }
+    $deadline = (Get-Date).AddMinutes(10)
+    while ((Get-Date) -lt $deadline) {
+        try {
+            $s = Invoke-RestMethod "http://127.0.0.1:$port/console/api/setup" -TimeoutSec 5
+            Write-Ok "Dify 已就绪（初始化状态：$($s.step)）"
+            if ($s.step -ne 'finished') { Write-Note "首次使用：浏览器打开 http://127.0.0.1:$port/install 创建管理员账号" }
+            return
+        } catch { Start-Sleep -Seconds 5 }
+    }
+    throw "等待 Dify 就绪超时（10 分钟），运行 -Mode DifyLogs 查看"
+}
+
+function Invoke-DifyClean {
+    if (-not $Force) {
+        Write-Bad '将删除 Dify 的全部数据卷：管理员账号、导入的工作流、填过的模型 Key、运行记录，不可恢复。'
+        $ans = Read-Host '确认请输入 yes'
+        if ($ans -ne 'yes') { Write-Note '已取消'; return }
+    }
+    if (-not (Test-Path $DifyEnv)) { Initialize-DifyEnv }
+    $r = Invoke-DifyCompose @('down', '-v', '--remove-orphans')
+    if ($r.Code -ne 0) { throw '清理失败' }
+    Write-Ok 'Dify 已停止，数据卷已删除（镜像保留；要删镜像用 docker image prune）'
+}
+
 Push-Location $RepoRoot
 try {
     switch ($Mode) {
+        'DifyUp'       { Invoke-DifyUp }
+        'DifyDown'     { if (-not (Test-Path $DifyEnv)) { Initialize-DifyEnv }; [void](Invoke-DifyCompose @('down')); Write-Ok 'Dify 已停止（数据卷保留）' }
+        'DifyClean'    { Invoke-DifyClean }
+        'DifyLogs'     { Initialize-DifyEnv; [void](Invoke-DifyCompose @('logs', '--tail', '200')) }
         'Doctor'       { Invoke-Doctor }
         'Build'        { Invoke-Build }
         'Models'       { Invoke-Models }

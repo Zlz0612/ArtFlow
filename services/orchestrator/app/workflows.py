@@ -18,7 +18,8 @@ from .config import Settings
 
 # 档位 IMAGE_MODEL_FAMILY → 工作流文件。Flux 版本尚未实现（需要 16GB 机器实测），先回退 SDXL。
 WORKFLOWS = {
-    "sdxl": {"concept": "concept_sdxl.json", "texture": "texture_sdxl.json"},
+    "sdxl": {"concept": "concept_sdxl.json", "texture": "texture_sdxl.json",
+             "concept_txt": "concept_txt_sdxl.json"},
 }
 FALLBACK_FAMILY = "sdxl"
 
@@ -204,6 +205,68 @@ def build_texture(template: dict[str, Any], settings: Settings, p: TextureParams
                                   height=p.height or settings.gen_height)
     wf[T_SAMPLER]["inputs"].update(seed=seed, steps=p.steps or settings.gen_steps, cfg=p.cfg)
     wf[T_SAVE]["inputs"]["filename_prefix"] = f"artflow/{job_id}/texture"
+    return wf
+
+
+# ---------------------------------------------------------------- P6 纯文本概念图（concept_txt_sdxl.json）
+X_CKPT, X_POS, X_NEG, X_STYLE_IMG = "1", "2", "3", "12"
+X_IPA_LOADER, X_CLIPV, X_IPA, X_LATENT, X_SAMPLER, X_SAVE = "30", "31", "32", "40", "41", "43"
+
+# 批量出的是「道具概念图」，后面要能直接喂给 P3 图生 3D：单个物体、居中、完整、纯色背景
+PROP_HINT = ("game prop concept art, single isolated object, centered, full object in frame, "
+             "three-quarter view, plain light grey background, soft studio lighting, ")
+PROP_NEGATIVE = ("blurry, low quality, watermark, text, signature, cropped, cut off, multiple objects, "
+                 "scene, room, environment, people, hands, busy background")
+
+
+class ConceptTxtParams(BaseModel):
+    """P6 批量出图里的一张图。没有 UE 截图，只靠文字（+ 可选风格参考）。"""
+    prompt: str = Field(min_length=1, max_length=2000)
+    negative: str = PROP_NEGATIVE
+    asset: str = "Prop"
+    seed: int | None = None
+    style_ref: str | None = None          # 同 ConceptParams：None = 自动，"none" = 不用
+    style_weight: float = Field(0.5, ge=0.0, le=2.0)
+    width: int | None = Field(None, ge=512, le=2048)
+    height: int | None = Field(None, ge=512, le=2048)
+    steps: int | None = Field(None, ge=1, le=80)
+    cfg: float = Field(6.5, ge=1.0, le=15.0)
+    add_prop_hint: bool = True
+    # 批次信息：只用于记录和 metadata
+    batch_id: str = ""
+    item_index: int = 0
+    variant: int = 0
+    item_name: str = ""
+    note_zh: str = ""
+
+    @field_validator("asset")
+    @classmethod
+    def _asset(cls, v: str) -> str:
+        return sanitize_asset_name(v)
+
+    def full_prompt(self) -> str:
+        return (PROP_HINT if self.add_prop_hint else "") + self.prompt
+
+
+def build_concept_txt(template: dict[str, Any], settings: Settings, p: ConceptTxtParams, seed: int,
+                      style_image: str | None, job_id: str) -> dict[str, Any]:
+    wf = _strip_meta(copy.deepcopy(template))
+    wf[X_CKPT]["inputs"]["ckpt_name"] = settings.image_ckpt
+    wf[X_POS]["inputs"]["text"] = p.full_prompt()
+    wf[X_NEG]["inputs"]["text"] = p.negative
+    wf[X_LATENT]["inputs"].update(width=p.width or settings.gen_width,
+                                  height=p.height or settings.gen_height)
+    wf[X_SAMPLER]["inputs"].update(seed=seed, steps=p.steps or settings.gen_steps, cfg=p.cfg)
+    wf[X_SAVE]["inputs"]["filename_prefix"] = f"artflow/{job_id}/concept"
+    if style_image:
+        wf[X_STYLE_IMG]["inputs"]["image"] = style_image
+        wf[X_IPA_LOADER]["inputs"]["ipadapter_file"] = settings.ipadapter_file
+        wf[X_CLIPV]["inputs"]["clip_name"] = settings.clip_vision_file
+        wf[X_IPA]["inputs"]["weight"] = p.style_weight
+    else:
+        for nid in (X_STYLE_IMG, X_IPA_LOADER, X_CLIPV, X_IPA):
+            wf.pop(nid)
+        wf[X_SAMPLER]["inputs"]["model"] = [X_CKPT, 0]
     return wf
 
 

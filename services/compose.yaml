@@ -44,7 +44,7 @@ services:
       args:
         BASE_IMAGE: ${DOCKER_REGISTRY_PREFIX:-}python:3.12.8-slim-bookworm
         PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.org/simple}
-    image: artflow/orchestrator:0.4.0
+    image: artflow/orchestrator:0.5.0
     environment:
       COMFYUI_URL: ${COMFYUI_URL:-http://comfyui:8188}
       ARTFLOW_DB_PATH: /data/artflow.db
@@ -71,6 +71,8 @@ services:
       BLENDER_URL: http://blender:8191
       ARTFLOW_WORK_DIR: /work
       MESH_TIMEOUT_S: ${MESH_TIMEOUT_S:-1800}
+      # P6 审核链接（给浏览器用的地址）
+      ARTFLOW_PUBLIC_URL: http://127.0.0.1:${ORCHESTRATOR_PORT:-8765}
     ports:
       - "127.0.0.1:${ORCHESTRATOR_PORT:-8765}:8765"
     volumes:

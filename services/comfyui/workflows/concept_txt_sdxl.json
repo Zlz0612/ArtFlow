@@ -1,0 +1,58 @@
+{
+  "_meta_artflow": {
+    "name": "concept_txt_sdxl",
+    "version": 1,
+    "note": "P6 批量出图：纯文本 → 概念图（无 ControlNet，可选 IPAdapter 风格参考）。节点 id 与 app/workflows.py 的 X_* 常量对应；不用风格参考时由 orchestrator 去掉 12/30/31/32。"
+  },
+  "1": {
+    "class_type": "CheckpointLoaderSimple",
+    "inputs": { "ckpt_name": "sd_xl_base_1.0.safetensors" }
+  },
+  "2": {
+    "class_type": "CLIPTextEncode",
+    "inputs": { "text": "concept art of a game prop", "clip": ["1", 1] }
+  },
+  "3": {
+    "class_type": "CLIPTextEncode",
+    "inputs": { "text": "blurry, low quality, watermark, text, signature, cropped, multiple objects", "clip": ["1", 1] }
+  },
+  "12": {
+    "class_type": "LoadImage",
+    "inputs": { "image": "artflow/refs/placeholder.png" }
+  },
+  "30": {
+    "class_type": "IPAdapterModelLoader",
+    "inputs": { "ipadapter_file": "ip-adapter-plus_sdxl_vit-h.safetensors" }
+  },
+  "31": {
+    "class_type": "CLIPVisionLoader",
+    "inputs": { "clip_name": "CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors" }
+  },
+  "32": {
+    "class_type": "IPAdapterAdvanced",
+    "inputs": {
+      "model": ["1", 0], "ipadapter": ["30", 0], "image": ["12", 0], "clip_vision": ["31", 0],
+      "weight": 0.5, "weight_type": "style transfer", "combine_embeds": "concat",
+      "start_at": 0.0, "end_at": 1.0, "embeds_scaling": "V only"
+    }
+  },
+  "40": {
+    "class_type": "EmptyLatentImage",
+    "inputs": { "width": 1024, "height": 1024, "batch_size": 1 }
+  },
+  "41": {
+    "class_type": "KSampler",
+    "inputs": {
+      "seed": 42, "steps": 25, "cfg": 6.5, "sampler_name": "dpmpp_2m", "scheduler": "karras", "denoise": 1.0,
+      "model": ["32", 0], "positive": ["2", 0], "negative": ["3", 0], "latent_image": ["40", 0]
+    }
+  },
+  "42": {
+    "class_type": "VAEDecode",
+    "inputs": { "samples": ["41", 0], "vae": ["1", 2] }
+  },
+  "43": {
+    "class_type": "SaveImage",
+    "inputs": { "filename_prefix": "artflow/concept_txt", "images": ["42", 0] }
+  }
+}
