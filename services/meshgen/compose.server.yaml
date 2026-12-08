@@ -1,0 +1,41 @@
+# 单独部署 meshgen 到一台高配 GPU 服务器（Linux + Docker + NVIDIA Container Toolkit）。
+# 用法（服务器上，仓库 services/meshgen 目录内）：
+#   cp server.env.example server.env   # 填 MESHGEN_API_TOKEN、模型选择
+#   docker compose -f compose.server.yaml --env-file server.env up -d --build
+# ArtFlow 侧：.env 里设 MESHGEN_URL=http://<服务器>:8190、MESHGEN_API_TOKEN=<同一个 token>，
+#   然后 Run-ArtFlow.ps1 -Mode Run 就不会再启动本机的 meshgen 容器（见 docs/meshgen.md）。
+name: artflow-meshgen
+
+services:
+  meshgen:
+    build:
+      context: .
+      args:
+        BASE_IMAGE: ${DOCKER_REGISTRY_PREFIX:-}pytorch/pytorch:2.9.1-cuda12.8-cudnn9-runtime
+        PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.org/simple}
+        HY3DGEN_GIT_URL: ${HY3DGEN_GIT_URL:-https://github.com/Tencent-Hunyuan/Hunyuan3D-2.git}
+    image: artflow/meshgen:0.1.0
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    environment:
+      MESHGEN_API_TOKEN: ${MESHGEN_API_TOKEN:?服务器部署必须设置 MESHGEN_API_TOKEN}
+      MESHGEN_MODEL_REPO: ${MESHGEN_MODEL_REPO:-tencent/Hunyuan3D-2mini}
+      MESHGEN_MODEL_SUBFOLDER: ${MESHGEN_MODEL_SUBFOLDER:-hunyuan3d-dit-v2-mini-turbo}
+      MESHGEN_OFFLOAD: ${MESHGEN_OFFLOAD:-auto}
+      MESHGEN_KEEP_LOADED: ${MESHGEN_KEEP_LOADED:-true}
+      HF_ENDPOINT: ${HF_ENDPOINT:-https://huggingface.co}
+    ports:
+      - "${MESHGEN_BIND:-0.0.0.0}:${MESHGEN_PORT:-8190}:8190"
+    volumes:
+      - models:/models
+      - work:/work
+    restart: unless-stopped
+
+volumes:
+  models:
+  work:

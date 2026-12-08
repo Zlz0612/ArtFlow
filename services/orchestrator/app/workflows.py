@@ -74,6 +74,50 @@ class TextureParams(BaseModel):
         return sanitize_asset_name(v)
 
 
+class MeshParams(BaseModel):
+    """P3 图生 3D 参数。概念图二选一：上传图片，或 source_job 引用一个已完成的 P2 概念图任务。"""
+    asset: str = "Prop"
+    prompt: str = Field("", max_length=2000)    # 只用于记录（metadata），不参与生成
+    source_job: str | None = None
+    seed: int | None = None
+    # meshgen（Hunyuan3D）
+    steps: int = Field(5, ge=1, le=100)
+    guidance_scale: float = Field(5.0, ge=0.0, le=20.0)
+    octree_resolution: int = Field(256, ge=128, le=512)
+    num_chunks: int = Field(8000, ge=1000, le=200000)
+    bg_mode: str = Field("auto", pattern="^(auto|alpha|flood|rembg|none)$")
+    # blender
+    target_tris: int = Field(5000, ge=100, le=200000)
+    target_height_m: float = Field(1.0, gt=0.01, le=100.0)
+    lods: list[float] = Field(default_factory=lambda: [0.5, 0.25], max_length=6)
+    collision: str = Field("convex", pattern="^(box|convex|decomp|none)$")
+    max_hulls: int = Field(8, ge=1, le=64)
+    texture_size: int = Field(1024, ge=256, le=4096)
+    bake_samples: int = Field(16, ge=1, le=256)
+    # ORM 的 G / B 通道常量（形体模型不出粗糙度 / 金属度）
+    roughness: float = Field(0.6, ge=0.0, le=1.0)
+    metallic: float = Field(0.0, ge=0.0, le=1.0)
+
+    @field_validator("asset")
+    @classmethod
+    def _asset(cls, v: str) -> str:
+        return sanitize_asset_name(v)
+
+    @field_validator("lods")
+    @classmethod
+    def _lods(cls, v: list[float]) -> list[float]:
+        if any(not 0.0 < r < 1.0 for r in v) or v != sorted(v, reverse=True):
+            raise ValueError("lods 必须是 (0,1) 之间、从大到小的比例，例如 [0.5, 0.25]")
+        return v
+
+    @field_validator("texture_size")
+    @classmethod
+    def _pow2(cls, v: int) -> int:
+        if v & (v - 1):
+            raise ValueError("texture_size 必须是 2 的幂（P1 规则 TEX-001）")
+        return v
+
+
 TEXTURE_HINT = "seamless tileable texture, top-down orthographic view, flat even lighting, "
 
 

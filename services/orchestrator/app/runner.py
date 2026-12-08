@@ -12,6 +12,11 @@
     download_outputs  从 ComfyUI 取回结果
     pbr_derive        （贴图）推导法线 / ORM + 接缝评分
     write_exchange    写到交换目录 + manifest.json
+P3 图生 3D（kind=mesh）额外的步骤：
+    meshgen_generate  提交 meshgen → 拿到网格（含模型加载、抠图；note 里有后端和显存峰值）
+    meshgen_download  下载 GLB 和抠图后的输入
+    blender_process   清理 / 减面 / UV / 烘焙 / 碰撞 / LOD / 导出 FBX（note 里有每步面数和 UV 重叠）
+    texture_pack      Pillow：法线 OpenGL→DirectX、打包 ORM、BaseColor 统一尺寸
 UE 侧的 ue_capture / ue_upload / ue_import 由 UE 通过 POST /jobs/{id}/timings 回报。
 """
 
@@ -29,12 +34,13 @@ from typing import Any
 
 import httpx
 
+from . import mesh as meshlib
 from . import pbr, refs
 from .comfy import ComfyClient, ComfyError
 from .config import Settings
 from .jobs import JobStore, now_iso
 from .timings import TimingStore
-from .workflows import (ConceptParams, TextureParams, build_concept, build_texture, load_template,
+from .workflows import (ConceptParams, MeshParams, TextureParams, build_concept, build_texture, load_template,
                         required_models, resolve_workflow)
 
 log = logging.getLogger("artflow.runner")
@@ -61,8 +67,11 @@ def _parse_iso(s: str) -> datetime:
 
 class JobRunner:
     def __init__(self, settings: Settings, comfy: ComfyClient, jobs: JobStore,
-                 store: TimingStore) -> None:
+                 store: TimingStore, meshgen: meshlib.MeshgenClient | None = None,
+                 blender: meshlib.BlenderClient | None = None) -> None:
         self.settings, self.comfy, self.jobs, self.store = settings, comfy, jobs, store
+        self.meshgen = meshgen or meshlib.MeshgenClient(settings.meshgen_url, settings.meshgen_token)
+        self.blender = blender or meshlib.BlenderClient(settings.blender_url)
         self.queue: asyncio.Queue[str] = asyncio.Queue()
         self.current: str | None = None
         self._cancel: set[str] = set()
@@ -147,6 +156,8 @@ class JobRunner:
                 outputs, workflow = await self._run_concept(job)
             elif job["kind"] == "texture":
                 outputs, workflow = await self._run_texture(job)
+            elif job["kind"] == "mesh":
+                outputs, workflow = await self._run_mesh(job)
             else:
                 raise ValueError(f"未知任务类型 {job['kind']}")
             self.jobs.update(job_id, status="done", ended_at=now_iso(), outputs=outputs,
@@ -213,7 +224,7 @@ class JobRunner:
                     for i in images]
 
     def _write_exchange(self, job: dict, workflow: str, files: dict[str, bytes],
-                        outputs: list[dict], meta: dict) -> list[dict]:
+                        outputs: list[dict], meta: dict, extra: dict | None = None) -> list[dict]:
         with self.store.timed(job["job_id"], "write_exchange", job["asset"]):
             out_dir = self.job_dir(job["job_id"])
             out_dir.mkdir(parents=True, exist_ok=True)
@@ -223,7 +234,7 @@ class JobRunner:
                 o["path"] = f"jobs/{job['job_id']}/{o['file']}"
             manifest = {"job_id": job["job_id"], "kind": job["kind"], "asset": job["asset"],
                         "workflow": workflow, "outputs": outputs, "metadata": meta,
-                        "created_at": job["created_at"], "finished_at": now_iso()}
+                        "created_at": job["created_at"], "finished_at": now_iso(), **(extra or {})}
             (out_dir / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2),
                                                    "utf-8")
         return outputs
@@ -322,3 +333,130 @@ class JobRunner:
         meta["ArtFlow.SeamScore"] = str(derived["seam_score"])
         meta["ArtFlow.PbrMethod"] = "heuristic-from-albedo"
         return self._write_exchange(job, workflow, files, outputs, meta), workflow
+
+    # ------------------------------------------------------------ 图生 3D
+    async def _run_mesh(self, job: dict) -> tuple[list[dict], str]:
+        job_id, asset = job["job_id"], job["asset"]
+        p = MeshParams(**job["params"])
+        st = self.settings
+        concept = (self.job_dir(job_id) / "inputs" / "concept.png").read_bytes()
+        work = Path(st.work_dir) / job_id
+        work.mkdir(parents=True, exist_ok=True)
+        name = f"SM_{asset}"
+
+        with self.store.timed(job_id, "preflight", asset) as t:
+            try:
+                mh = await self.meshgen.health()
+            except httpx.HTTPError as exc:
+                raise meshlib.ServiceError(f"连不上 meshgen（{st.meshgen_url}）：{exc}。本机模式先 "
+                                           "Run-ArtFlow.ps1 -Mode Run；远端模式检查 .env 的 MESHGEN_URL") from exc
+            try:
+                bh = await self.blender.health()
+            except httpx.HTTPError as exc:
+                raise meshlib.ServiceError(f"连不上 blender 服务（{st.blender_url}）：{exc}") from exc
+            backend = mh.get("backend", "unknown")
+            t.note = (f"meshgen={backend} url={st.meshgen_url} offload={mh.get('offload')} "
+                      f"blender={bh.get('blender')} coacd={bh.get('coacd')}")
+            if mh.get("fake"):
+                t.note += " [fake 测试后端，结果不是真实生成]"
+            # ComfyUI 和 meshgen 在同一张卡上时，先把 ComfyUI 的模型请出显存
+            try:
+                await self.comfy.free()
+            except httpx.HTTPError:
+                pass
+
+        mg_task = None
+
+        def check_cancel() -> None:
+            self._check_cancel(job_id)
+
+        with self.store.timed(job_id, "meshgen_generate", asset) as t:
+            mg_task = await self.meshgen.submit(concept, {
+                "seed": p.seed, "steps": p.steps, "guidance_scale": p.guidance_scale,
+                "octree_resolution": p.octree_resolution, "num_chunks": p.num_chunks, "bg_mode": p.bg_mode})
+            try:
+                res = await meshlib.poll(self.meshgen.status, mg_task, st.mesh_timeout_s, st.poll_s * 2,
+                                         check_cancel)
+            except JobCancelled:
+                await self.meshgen.cancel(mg_task)
+                raise
+            if res["status"] != "done":
+                raise meshlib.ServiceError(f"meshgen 失败：{res.get('error')}")
+            ms = res["stats"]
+            t.note = (f"{ms.get('backend')} faces={ms.get('faces')} bg={ms.get('bg_method')}:{ms.get('bg_s')}s "
+                      f"load={ms.get('load_s')}s gen={ms.get('generate_s')}s post={ms.get('postprocess_s')}s "
+                      f"export={ms.get('export_s')}s offload={ms.get('offload')} "
+                      f"peak_alloc={ms.get('peak_allocated_mb')}MB peak_reserved={ms.get('peak_reserved_mb')}MB "
+                      f"device_used_after={ms.get('mem_after', {}).get('device_used_mb')}MB")
+
+        with self.store.timed(job_id, "meshgen_download", asset):
+            (work / "mesh.glb").write_bytes(await self.meshgen.file(mg_task, "mesh.glb"))
+            (work / "input.png").write_bytes(await self.meshgen.file(mg_task, "input.png"))
+
+        with self.store.timed(job_id, "blender_process", asset) as t:
+            bl_task = await self.blender.submit({
+                "job_dir": job_id, "input": "mesh.glb", "concept": "input.png", "name": name,
+                "params": {"target_tris": p.target_tris, "target_height_m": p.target_height_m,
+                           "lods": ",".join(str(r) for r in p.lods), "collision": p.collision,
+                           "max_hulls": p.max_hulls, "texture_size": p.texture_size,
+                           "bake_samples": p.bake_samples}})
+            res = await meshlib.poll(self.blender.status, bl_task, st.mesh_timeout_s, st.poll_s * 2,
+                                     check_cancel)
+            report = res.get("report") or {}
+            if res["status"] != "done":
+                tail = " | ".join((res.get("log_tail") or [])[-4:])
+                raise meshlib.ServiceError(f"Blender 处理失败：{res.get('error')}；日志末尾：{tail}")
+            t.note = "; ".join(
+                f"{r['step']}={r['duration_s']}s" + (f" tris={r['tris']}" if "tris" in r else "")
+                + (f" uv_overlap={r['uv_overlap']}" if "uv_overlap" in r else "")
+                for r in report.get("steps", []))
+
+        bdir = work / "blender"
+        bake = report.get("bake", {})
+        with self.store.timed(job_id, "texture_pack", asset) as t:
+            size = p.texture_size
+            files_in = bake.get("files", {})
+            d = await asyncio.to_thread(meshlib.basecolor, (bdir / files_in["basecolor"]).read_bytes(), size)
+            n = await asyncio.to_thread(meshlib.normal_gl_to_dx, (bdir / files_in["normal"]).read_bytes())
+            orm = await asyncio.to_thread(meshlib.pack_orm, (bdir / files_in["ao"]).read_bytes(), size,
+                                          p.roughness, p.metallic)
+            black = await asyncio.to_thread(meshlib.black_ratio, d)
+            t.note = (f"{size}px normal: opengl→directx（翻转 G）ORM=AO烘焙/粗糙度{p.roughness}/金属度{p.metallic}"
+                      f" basecolor={bake.get('basecolor_source')} basecolor_black={black:.1%}")
+            if black > 0.2:
+                t.note += "（偏高：检查概念图投影 / 烘焙覆盖）"
+
+        tex = f"T_{asset}"
+        outputs = [{"role": "mesh", "file": f"{name}.fbx", "name": name, "usage": "static_mesh"}]
+        files = {f"{name}.fbx": (bdir / f"{name}.fbx").read_bytes()}
+        for lod in report.get("lods", []):
+            outputs.append({"role": "lod", "lod": lod["lod"], "file": lod["file"], "name": "",
+                            "usage": "lod", "tris": lod["tris"]})
+            files[lod["file"]] = (bdir / lod["file"]).read_bytes()
+        outputs += [
+            {"role": "basecolor", "file": f"{tex}_D.png", "name": f"{tex}_D", "usage": "diffuse"},
+            {"role": "normal", "file": f"{tex}_N.png", "name": f"{tex}_N", "usage": "normal"},
+            {"role": "orm", "file": f"{tex}_ORM.png", "name": f"{tex}_ORM", "usage": "orm"},
+            {"role": "concept_input", "file": "concept_input.png", "name": "", "usage": "debug"},
+            {"role": "mesh_report", "file": "mesh_report.json", "name": "", "usage": "debug"},
+        ]
+        files.update({f"{tex}_D.png": d, f"{tex}_N.png": n, f"{tex}_ORM.png": orm,
+                      "concept_input.png": (work / "input.png").read_bytes(),
+                      "mesh_report.json": (bdir / "report.json").read_bytes()})
+        workflow = f"image_to_3d:{ms.get('backend')}+blender"
+        source = job["params"].get("source_job") or "upload"
+        meta = {
+            "ArtFlow.Prompt": p.prompt or f"image-to-3d from {source}",
+            "ArtFlow.Seed": str(p.seed), "ArtFlow.Workflow": workflow, "ArtFlow.JobId": job_id,
+            "ArtFlow.Model": str(ms.get("backend")), "ArtFlow.Machine": st.machine,
+            "ArtFlow.Profile": st.profile, "ArtFlow.SourceJob": source,
+            "ArtFlow.NormalConvention": "directx",
+            "ArtFlow.Collision": p.collision, "ArtFlow.TargetTris": str(p.target_tris),
+            "ArtFlow.HeightM": str(p.target_height_m),
+            "ArtFlow.BaseColorSource": str(bake.get("basecolor_source")),
+            "ArtFlow.PeakVramMB": str(ms.get("peak_reserved_mb")),
+        }
+        extra = {"mesh": {"normal_convention": "directx", "lods": report.get("lods", []),
+                          "final": report.get("final", {}), "warnings": report.get("warnings", []),
+                          "meshgen_stats": ms, "bake": {k: v for k, v in bake.items() if k != "files"}}}
+        return self._write_exchange(job, workflow, files, outputs, meta, extra), workflow

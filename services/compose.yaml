@@ -1,4 +1,6 @@
-# ArtFlow 服务编排（comfyui + orchestrator；models 为一次性下载工具）
+# ArtFlow 服务编排（comfyui + meshgen + blender + orchestrator；models 为一次性下载工具）
+# 生成服务（comfyui / meshgen）可以换成团队的 GPU 服务器：在 .env 里填 COMFYUI_URL / MESHGEN_URL，
+# 脚本就不会启动本机对应的容器，orchestrator 改连远端（见 docs/meshgen.md「远端部署」）。
 # 不要直接 docker compose up：请用 scripts/Run-ArtFlow.ps1 或 scripts/run.sh，
 # 脚本会按显存选档位，并按顺序传入 --env-file：档位文件 → .env → .artflow/runtime.env。
 
@@ -42,9 +44,9 @@ services:
       args:
         BASE_IMAGE: ${DOCKER_REGISTRY_PREFIX:-}python:3.12.8-slim-bookworm
         PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.org/simple}
-    image: artflow/orchestrator:0.2.0
+    image: artflow/orchestrator:0.3.0
     environment:
-      COMFYUI_URL: http://comfyui:8188
+      COMFYUI_URL: ${COMFYUI_URL:-http://comfyui:8188}
       ARTFLOW_DB_PATH: /data/artflow.db
       ARTFLOW_EXCHANGE_DIR: /exchange
       ARTFLOW_WORKFLOWS_DIR: /workflows
@@ -63,16 +65,61 @@ services:
       GEN_HEIGHT: ${GEN_HEIGHT:-1024}
       GEN_STEPS: ${GEN_STEPS:-25}
       JOB_TIMEOUT_S: ${JOB_TIMEOUT_S:-1200}
+      # P3 图生 3D
+      MESHGEN_URL: ${MESHGEN_URL:-http://meshgen:8190}
+      MESHGEN_API_TOKEN: ${MESHGEN_API_TOKEN:-}
+      BLENDER_URL: http://blender:8191
+      ARTFLOW_WORK_DIR: /work
+      MESH_TIMEOUT_S: ${MESH_TIMEOUT_S:-1800}
     ports:
       - "127.0.0.1:${ORCHESTRATOR_PORT:-8765}:8765"
     volumes:
       - orch_data:/data
+      - work:/work
       - ${EXCHANGE_DIR:?EXCHANGE_DIR 未设置，请检查 .env}:/exchange
       - ${REFS_DIR:-E:\ArtFlow\refs}:/refs:ro
       - ./comfyui/workflows:/workflows:ro
-    depends_on:
-      comfyui:
-        condition: service_started
+    # 不 depends_on comfyui / meshgen：它们可能在远端；不可达时 /health 和任务会给出明确错误
+    restart: unless-stopped
+
+  meshgen:
+    build:
+      context: ./meshgen
+      args:
+        BASE_IMAGE: ${DOCKER_REGISTRY_PREFIX:-}pytorch/pytorch:2.9.1-cuda12.8-cudnn9-runtime
+        APT_MIRROR: ${APT_MIRROR:-}
+        PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.org/simple}
+        HY3DGEN_GIT_URL: ${HY3DGEN_GIT_URL:-https://github.com/Tencent-Hunyuan/Hunyuan3D-2.git}
+    image: artflow/meshgen:0.1.0
+    <<: *gpu
+    environment:
+      MESHGEN_MODEL_REPO: ${MESHGEN_MODEL_REPO:-tencent/Hunyuan3D-2mini}
+      MESHGEN_MODEL_SUBFOLDER: ${MESHGEN_MODEL_SUBFOLDER:-hunyuan3d-dit-v2-mini-turbo}
+      MESHGEN_OFFLOAD: ${MESHGEN_OFFLOAD:-auto}
+      MESHGEN_KEEP_LOADED: ${MESHGEN_KEEP_LOADED:-false}
+      HF_ENDPOINT: ${HF_ENDPOINT:-https://huggingface.co}
+      HF_HOME: /models/hf
+    ports:
+      - "127.0.0.1:${MESHGEN_PORT:-8190}:8190"
+    volumes:
+      - models:/models
+      - meshgen_work:/work
+    restart: unless-stopped
+
+  # 纯 CPU；只在 compose 内网可见（orchestrator 通过 http://blender:8191 调用）
+  blender:
+    build:
+      context: ./blender
+      args:
+        BASE_IMAGE: ${DOCKER_REGISTRY_PREFIX:-}python:3.12.8-slim-bookworm
+        APT_MIRROR: ${APT_MIRROR_DEBIAN:-}
+        PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.org/simple}
+        BLENDER_URL: ${BLENDER_DOWNLOAD_URL:-https://download.blender.org/release/Blender4.2/blender-4.2.9-linux-x64.tar.xz}
+    image: artflow/blender:0.1.0
+    environment:
+      BLENDER_TIMEOUT_S: ${BLENDER_TIMEOUT_S:-1200}
+    volumes:
+      - work:/work
     restart: unless-stopped
 
   # 一次性工具：Run-ArtFlow.ps1 -Mode Models 调用，不随 up 启动
@@ -95,3 +142,5 @@ volumes:
   models:        # 模型大文件；可用 -Mode ExportModels / ImportModels 在两台机器间搬运
   comfy_data:    # ComfyUI 输出 / 输入 / 用户数据
   orch_data:     # orchestrator 的 SQLite（耗时记录）
+  work:          # orchestrator ↔ blender 的工作目录（GLB、烘焙中间结果）
+  meshgen_work:  # meshgen 的任务结果（保留最近 50 个）

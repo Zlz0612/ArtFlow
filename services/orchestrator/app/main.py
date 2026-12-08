@@ -15,6 +15,9 @@ P2（异步任务）：
 - GET  /jobs/{id}/files/{name} 下载产物（UE 读不到交换目录时的兜底）
 - GET  /imports/pending        已完成、尚未入库的任务
 - GET  /refs                   可用风格参考图
+P3（图生 3D）：
+- POST /mesh                   multipart：params(JSON，MeshParams) + image(可选) → job
+                               不传 image 时用 params.source_job 指向的 P2 概念图任务的结果
 """
 
 from __future__ import annotations
@@ -40,7 +43,7 @@ from .config import Settings
 from .jobs import JobStore, now_iso
 from .runner import JobRunner
 from .timings import TimingStore
-from .workflows import ConceptParams, TextureParams, resolve_workflow
+from .workflows import ConceptParams, MeshParams, TextureParams, resolve_workflow
 
 log = logging.getLogger("artflow.orchestrator")
 
@@ -73,6 +76,8 @@ class ImportedReport(BaseModel):
 
 
 MAX_UPLOAD_BYTES = 16 * 1024 * 1024
+PNG_MAGIC = bytes([0x89, 0x50, 0x4E, 0x47])
+JPG_MAGIC = bytes([0xFF, 0xD8])
 
 
 def new_job_id(prefix: str) -> str:
@@ -91,13 +96,13 @@ def build_smoke_workflow(template: dict[str, Any], settings: Settings, prompt: s
 
 
 def create_app(settings: Settings | None = None, comfy: ComfyClient | None = None,
-               store: TimingStore | None = None) -> FastAPI:
+               store: TimingStore | None = None, meshgen=None, blender=None) -> FastAPI:
     settings = settings or Settings.from_env()
     comfy = comfy or ComfyClient(settings.comfyui_url)
     store = store or TimingStore(settings.db_path, settings.machine, settings.gpu_name,
                                  settings.profile)
     jobs = JobStore(settings.db_path)
-    runner = JobRunner(settings, comfy, jobs, store)
+    runner = JobRunner(settings, comfy, jobs, store, meshgen, blender)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
@@ -107,6 +112,19 @@ def create_app(settings: Settings | None = None, comfy: ComfyClient | None = Non
 
     app = FastAPI(title="ArtFlow Orchestrator", version=__version__, lifespan=lifespan)
     app.state.runner = runner
+
+    async def mesh_services() -> dict[str, Any]:
+        out: dict[str, Any] = {}
+        for key, client, url in (("meshgen", runner.meshgen, settings.meshgen_url),
+                                 ("blender", runner.blender, settings.blender_url)):
+            try:
+                h = await client.health()
+                out[key] = {"ok": True, "url": url,
+                            **{k: h.get(k) for k in ("backend", "fake", "offload", "loaded", "gpu",
+                                                     "auth_required", "blender", "coacd") if k in h}}
+            except Exception as exc:  # noqa: BLE001
+                out[key] = {"ok": False, "url": url, "error": f"{type(exc).__name__}: {exc}"[:200]}
+        return out
 
     @app.get("/health")
     async def health() -> dict[str, Any]:
@@ -132,6 +150,7 @@ def create_app(settings: Settings | None = None, comfy: ComfyClient | None = Non
             "gpu": {"name": settings.gpu_name, "vram_mb": settings.gpu_vram_mb},
             "comfyui": comfy_status,
             "image_family": settings.image_family,
+            "mesh": await mesh_services(),
             "queue": {"running": runner.current, "queued": runner.queue.qsize()},
         }
 
@@ -250,6 +269,33 @@ def create_app(settings: Settings | None = None, comfy: ComfyClient | None = Non
     @app.post("/texture", status_code=202)
     async def submit_texture(p: TextureParams) -> dict[str, Any]:
         return job_view(runner.submit("texture", p.model_dump()))
+
+    @app.post("/mesh", status_code=202)
+    async def submit_mesh(params: str = Form(...),
+                          image: UploadFile | None = File(None)) -> dict[str, Any]:
+        try:
+            p = MeshParams.model_validate_json(params)
+        except ValidationError as exc:
+            raise HTTPException(422, json.loads(exc.json())) from exc
+        if image is not None:
+            data = await image.read(MAX_UPLOAD_BYTES + 1)
+            if len(data) > MAX_UPLOAD_BYTES:
+                raise HTTPException(413, "image 超过 16MB")
+            if not (data.startswith(PNG_MAGIC) or data.startswith(JPG_MAGIC)):
+                raise HTTPException(422, "image 只支持 PNG / JPG")
+        elif p.source_job:
+            src = jobs.get(p.source_job)
+            if src is None or src["status"] != "done":
+                raise HTTPException(422, f"source_job {p.source_job} 不存在或还没完成")
+            pick = next((o for o in src.get("outputs") or [] if o.get("usage") == "diffuse"), None)
+            if pick is None:
+                raise HTTPException(422, f"source_job {p.source_job} 没有可用的图片产物")
+            data = (runner.job_dir(p.source_job) / pick["file"]).read_bytes()
+            if not p.prompt:
+                p.prompt = src["params"].get("prompt", "")
+        else:
+            raise HTTPException(422, "需要上传 image，或在 params 里给 source_job")
+        return job_view(runner.submit("mesh", p.model_dump(), {"concept": data}))
 
     @app.get("/jobs")
     async def list_jobs(status: str | None = None, limit: int = 20) -> list[dict[str, Any]]:

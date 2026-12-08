@@ -41,6 +41,13 @@ class Settings:
     gen_steps: int = 25
     job_timeout_s: float = 1200.0
     poll_s: float = 1.0
+    # ---- P3 图生 3D ----
+    # meshgen 可以是本机容器，也可以是团队的高配 GPU 服务器（同一个镜像）；token 为空表示不鉴权
+    meshgen_url: str = "http://meshgen:8190"
+    meshgen_token: str = ""
+    blender_url: str = "http://blender:8191"
+    work_dir: Path = Path("/work")          # 与 blender 容器共享的工作卷
+    mesh_timeout_s: float = 1800.0
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -68,4 +75,9 @@ class Settings:
             gen_height=int(_env("GEN_HEIGHT", "1024")),
             gen_steps=int(_env("GEN_STEPS", "25")),
             job_timeout_s=float(_env("JOB_TIMEOUT_S", "1200")),
+            meshgen_url=_env("MESHGEN_URL", "http://meshgen:8190").rstrip("/"),
+            meshgen_token=os.environ.get("MESHGEN_API_TOKEN", "").strip(),
+            blender_url=_env("BLENDER_URL", "http://blender:8191").rstrip("/"),
+            work_dir=Path(_env("ARTFLOW_WORK_DIR", "/work")),
+            mesh_timeout_s=float(_env("MESH_TIMEOUT_S", "1800")),
         )

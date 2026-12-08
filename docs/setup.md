@@ -27,8 +27,9 @@ P0 要做到的是：**任何一台装了 Docker Desktop + NVIDIA 驱动 + UE 5.
 .\scripts\Run-ArtFlow.ps1 -Mode Build       # 构建镜像
 .\scripts\Run-ArtFlow.ps1 -Mode Models      # 下载当前档位的模型（可重复执行）
 .\scripts\Run-ArtFlow.ps1 -Mode Smoke -WithUE   # 冒烟测试（含 UE 无头 import artflow；P2 起含真实出图任务）
-.\scripts\Run-ArtFlow.ps1 -Mode Smoke -Quick    # 跳过 P2 真实任务（约省 1–2 分钟）
+.\scripts\Run-ArtFlow.ps1 -Mode Smoke -Quick    # 跳过 P2 / P3 真实任务（约省 3–5 分钟）
 .\scripts\Run-ArtFlow.ps1 -Mode UETest -Phase P2  # 编辑器开着时跑 P2 端到端自测（P1 为默认）
+.\scripts\Run-ArtFlow.ps1 -Mode UETest -Phase P3  # 编辑器开着时跑 P3 图生 3D 端到端自测
 .\scripts\Run-ArtFlow.ps1 -Mode Run / Stop / Logs
 ```
 
@@ -40,7 +41,8 @@ WSL bash 下对应：`scripts/run.sh doctor|build|models|run|smoke|stop|logs`（
 2. `git clone` 仓库。
 3. 第一次运行任一模式会从 `.env.example` 生成 `.env`：改 `ARTFLOW_MACHINE`（如 `home`）和 `EXCHANGE_DIR`。
 4. 依次 Doctor → Build → Models → Smoke。
-5. P2 风格参考图放 `REFS_DIR`（默认 `E:\ArtFlowefs`），为空时用占位图。
+5. P2 风格参考图放 `REFS_DIR`（默认 `E:\ArtFlow
+efs`），为空时用占位图。
 5. 模型下载慢时，可以在已有机器上 `-Mode ExportModels`，用移动硬盘拷 tar 过去 `-Mode ImportModels -Archive <路径>`。
 
 ### 冒烟测试检查什么

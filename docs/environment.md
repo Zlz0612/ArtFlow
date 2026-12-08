@@ -57,9 +57,9 @@
 | 风格参考 | IPAdapter Plus（SDXL 版本）+ ComfyUI_IPAdapter_plus 节点 | 成熟、显存开销约 1 GB |
 | 无缝贴图 | SDXL + 平铺（circular padding）节点；法线 / 粗糙度从高度图推导 | 不依赖专门的材质模型 |
 | Flux | **不作为主力**；只在 P2 文档里作为「质量对比实验」：Flux.1-dev GGUF Q4 + T5 放 CPU | 8 GB 加上 Turing 没有 fp8 / bf16，单张预计 2–4 分钟，现场演示太慢；CLAUDE.md 里写的 Flux（fp8）在这台机器上不现实，简历措辞需要相应调整（见第 4 节） |
-| 图生 3D（P3）本地 | **Hunyuan3D-2mini（仅生成形体）**，开启低显存 / CPU offload 模式 | 官方标注形体生成约 5–6 GB，8 GB 卡勉强能跑；Hunyuan3D-2.1 和 Paint（贴图）都要 16–24 GB 以上，这台机器跑不了 |
-| 图生 3D 贴图 | 本地不做 Paint；用「概念图投影 + ComfyUI 补全」或直接走云 API 出带贴图的模型 | 本机显存不够 |
-| **云 API 兜底** | **需要，而且建议作为 P3 的主路径之一**：腾讯混元 3D 云 API（国内可直连），备选 fal.ai / Replicate 上的 Hunyuan3D | meshgen 服务做成 `backend=local|cloud` 两种后端，统一接口；演示时用云端出带贴图的成品，本地 2mini 用来证明「可离线」 |
+| 图生 3D（P3） | **Hunyuan3D-2mini-turbo（只用形体模型）**，自写子模型轮流进显存（module offload） | P3 实测：峰值显存 2.45 GB（allocated），8 GB 卡开着 UE 也能跑；单次 meshgen 40–60 s，其中模型加载约 29 s。Paint（贴图）模型官方要 16 GB 以上，本机不用 |
+| 图生 3D 贴图 | 不用 Paint；Blender 把概念图投影烘焙到低模，再从高模烘法线 / AO | 零显存；正面以外是外推，质量取决于概念图（见 mesh_pipeline.md 第 5 节） |
+| 高配 / 远程 | **不接云 API**（作者决定全部本地）。同一个 meshgen 镜像可以部署到别人的 GPU 服务器，美术机 `.env` 里配 `MESHGEN_URL` + `MESHGEN_API_TOKEN` | 产品化时组里共用一台大显存机器；见 docs/meshgen.md 第 4 节 |
 | LLM（P5 / P6） | Claude Code 通过 MCP 调用（P5）；Dify 里由作者自己配置 LLM Key（P6） | 本地显存放不下可用的 LLM |
 
 所有显存和速度数字都是根据官方说明的估算，**以各阶段的实测为准**，实测后回来更新本表。
@@ -70,12 +70,12 @@
 |---|---|---|---|
 | ComfyUI 显存模式 | `--lowvram` | `--normalvram` | `--highvram` |
 | 概念图 / 贴图 | SDXL | Flux.1-dev fp8（Blackwell 有 fp8 硬件），SDXL 保留做快速方案 | Flux fp8 |
-| 图生 3D | 云 API 主路径；本地 2mini 只出白模 | 本地 2mini 形体 + 贴图（P3 实测确认 16 GB 是否够），云 API 兜底 | 本地 Hunyuan3D-2.1 + Paint |
+| 图生 3D | 本地 2mini-turbo 形体 + module offload，用完卸载（P3 已实测） | 本地 2mini-turbo，不 offload（待家里机器实测） | Hunyuan3D-2 全尺寸 turbo，模型常驻；或部署成远程 meshgen |
 
 这样的好处是面试时能讲「同一条管线、按硬件自动降级」，并且 P7 的耗时记录带 `machine / gpu / profile` 字段，可以直接对比两台机器。
 
 ## 4. 需要作者留意的事
 
 - CLAUDE.md 第 1 节写的「Flux + ControlNet」：公司机上主力是 SDXL，家里 5070 Ti 可以跑 Flux fp8。简历建议写「SDXL / Flux 按显存自动切换」，Flux 的数字以家里机器的实测为准。
-- 「Hunyuan3D 出模」：公司机本地只能做 2mini 白模，带贴图依赖云 API；家里机器待 P3 实测。简历措辞建议写成「本地 / 云端双后端」。
+- 「Hunyuan3D 出模」：已决定全部本地，不接云 API。本地只出形体，贴图由概念图投影烘焙得到，并不是 Hunyuan Paint 生成的。简历措辞建议写成「Hunyuan3D 出形体 + Blender 投影烘焙贴图，服务地址可配置、支持远程 GPU 服务器」，不要写「云端双后端」。
 - 默认 WSL 发行版是 `Video2Mimic`（别的项目在用）。本项目的 `run.sh` 只依赖 Docker CLI，不依赖某个具体发行版；不需要切换默认发行版。

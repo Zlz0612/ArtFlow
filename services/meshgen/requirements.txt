@@ -1,0 +1,26 @@
+# meshgen 依赖（torch 来自基础镜像 pytorch/pytorch:2.9.1-cuda12.8，这里不装）
+# hy3dgen 形体生成用到的部分；gradio / 贴图相关依赖不装
+transformers==4.48.3
+diffusers==0.32.2
+accelerate==1.2.1
+einops==0.8.0
+omegaconf==2.3.0
+safetensors==0.5.2
+huggingface_hub==0.27.1
+opencv-python-headless==4.10.0.84
+scikit-image==0.25.0
+scipy==1.15.1
+trimesh==4.5.3
+pymeshlab==2025.7
+pygltflib==1.16.3
+pillow==11.1.0
+tqdm==4.67.1
+pyyaml==6.0.2
+rembg==2.0.61
+onnxruntime==1.20.1
+# 服务
+fastapi==0.115.6
+uvicorn==0.34.0
+python-multipart==0.0.20
+httpx==0.28.1
+pytest==8.3.4

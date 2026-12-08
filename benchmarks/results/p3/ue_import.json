@@ -1,0 +1,95 @@
+{
+ "mesh_20261208_032835_f5c28c": {
+  "asset": "AmmoCrate",
+  "lod_tris": [
+   2500,
+   1250,
+   624
+  ],
+  "collision": {
+   "convex": 1,
+   "simple": 0
+  },
+  "size_cm": [
+   64.6,
+   88.0,
+   59.9
+  ],
+  "steps_s": {
+   "textures": 0.08,
+   "mesh": 0.19,
+   "lods": 0.49
+  },
+  "dur": 1.35,
+  "counts": {
+   "error": 0,
+   "warning": 0,
+   "info": 0
+  },
+  "issues": [],
+  "report": "E:\\UEProject\\ArtFlow\\ue\\ArtFlowDemo\\Saved\\ArtFlow\\Reports\\p3_mesh_20261208_032835_f5c28c.html",
+  "mesh": "/Game/ArtFlow/Generated/20261208/mesh_20261208_032835_f5c28c/SM_AmmoCrate"
+ },
+ "mesh_20261208_033012_ef2515": {
+  "asset": "TreeStump",
+  "lod_tris": [
+   5000,
+   2500,
+   1250
+  ],
+  "collision": {
+   "convex": 1,
+   "simple": 0
+  },
+  "size_cm": [
+   78.5,
+   79.3,
+   69.9
+  ],
+  "steps_s": {
+   "textures": 0.09,
+   "mesh": 0.22,
+   "lods": 0.46
+  },
+  "dur": 1.4,
+  "counts": {
+   "error": 0,
+   "warning": 0,
+   "info": 0
+  },
+  "issues": [],
+  "report": "E:\\UEProject\\ArtFlow\\ue\\ArtFlowDemo\\Saved\\ArtFlow\\Reports\\p3_mesh_20261208_033012_ef2515.html",
+  "mesh": "/Game/ArtFlow/Generated/20261208/mesh_20261208_033012_ef2515/SM_TreeStump"
+ },
+ "mesh_20261208_033145_f6b5be": {
+  "asset": "SlatChair",
+  "lod_tris": [
+   5000,
+   2500,
+   1250
+  ],
+  "collision": {
+   "convex": 8,
+   "simple": 0
+  },
+  "size_cm": [
+   52.3,
+   57.1,
+   100.0
+  ],
+  "steps_s": {
+   "textures": 0.09,
+   "mesh": 0.22,
+   "lods": 0.47
+  },
+  "dur": 1.43,
+  "counts": {
+   "error": 0,
+   "warning": 0,
+   "info": 0
+  },
+  "issues": [],
+  "report": "E:\\UEProject\\ArtFlow\\ue\\ArtFlowDemo\\Saved\\ArtFlow\\Reports\\p3_mesh_20261208_033145_f6b5be.html",
+  "mesh": "/Game/ArtFlow/Generated/20261208/mesh_20261208_033145_f6b5be/SM_SlatChair"
+ }
+}

@@ -1,0 +1,639 @@
+[
+  {
+    "case": "hard_surface",
+    "asset": "AmmoCrate",
+    "params": {
+      "asset": "AmmoCrate",
+      "prompt": "a sci-fi metal ammo crate with panels, bolts and side handles, game prop, single object, centered, whole object in view, three-quarter front view, plain white background, soft even studio lighting, no cast shadow",
+      "seed": 7,
+      "target_height_m": 0.6,
+      "target_tris": 2500,
+      "collision": "box"
+    },
+    "concept_image": "smoke/smoke-20261208-032801-46c7b8.png",
+    "concept_s": 33.545,
+    "wall_s": 94.1,
+    "job_id": "mesh_20261208_032835_f5c28c",
+    "status": "done",
+    "error": null,
+    "total_server_s": 60.159,
+    "steps": {
+      "queue_wait": 0.05,
+      "preflight": 0.08,
+      "meshgen_generate": 44.98,
+      "meshgen_download": 0.1,
+      "blender_process": 14.28,
+      "texture_pack": 0.6,
+      "write_exchange": 0.07
+    },
+    "meshgen": "hunyuan3d-2mini:hunyuan3d-dit-v2-mini-turbo faces=200000 bg=rembg:0.9s load=25.72s gen=6.31s post=10.97s export=0.04s offload=module peak_alloc=2452MB peak_reserved=2590MB device_used_after=2892MB",
+    "blender": "import=0.32s tris=200000; clean=0.96s tris=199994; scale_pivot=0.01s tris=199994; decimate=3.41s tris=2500; uv=0.05s tris=2500 uv_overlap=0.0013; bake=6.38s; collision=0.0s; lods=0.04s; export=0.01s tris=2500 uv_overlap=0.0013",
+    "outputs": [
+      "jobs/mesh_20261208_032835_f5c28c/SM_AmmoCrate.fbx",
+      "jobs/mesh_20261208_032835_f5c28c/SM_AmmoCrate_LOD1.fbx",
+      "jobs/mesh_20261208_032835_f5c28c/SM_AmmoCrate_LOD2.fbx",
+      "jobs/mesh_20261208_032835_f5c28c/T_AmmoCrate_D.png",
+      "jobs/mesh_20261208_032835_f5c28c/T_AmmoCrate_N.png",
+      "jobs/mesh_20261208_032835_f5c28c/T_AmmoCrate_ORM.png",
+      "jobs/mesh_20261208_032835_f5c28c/concept_input.png",
+      "jobs/mesh_20261208_032835_f5c28c/mesh_report.json"
+    ],
+    "blender_report": {
+      "steps": [
+        {
+          "step": "import",
+          "duration_s": 0.32,
+          "tris": 200000,
+          "verts": 99942,
+          "bbox_m": [
+            1.4334,
+            1.9519,
+            1.3315
+          ],
+          "has_texture": false
+        },
+        {
+          "step": "clean",
+          "duration_s": 0.96,
+          "tris": 199994,
+          "verts": 99939,
+          "bbox_m": [
+            1.4334,
+            1.9519,
+            1.3315
+          ],
+          "merged_verts": 3,
+          "parts": 1,
+          "removed_parts": 0,
+          "removed_faces": 0
+        },
+        {
+          "step": "scale_pivot",
+          "duration_s": 0.01,
+          "tris": 199994,
+          "verts": 99939,
+          "bbox_m": [
+            0.6459,
+            0.8796,
+            0.6
+          ],
+          "scale": 0.45062,
+          "source_height": 1.3315
+        },
+        {
+          "step": "decimate",
+          "duration_s": 3.41,
+          "tris": 2500,
+          "verts": 1192,
+          "bbox_m": [
+            0.6462,
+            0.8801,
+            0.599
+          ],
+          "target_tris": 2500
+        },
+        {
+          "step": "uv",
+          "duration_s": 0.05,
+          "tris": 2500,
+          "verts": 1192,
+          "bbox_m": [
+            0.6462,
+            0.8801,
+            0.599
+          ],
+          "uv_layers": 1,
+          "uv_coverage": 0.3828,
+          "uv_overlap": 0.0013,
+          "uv_out_of_bounds": 0.0,
+          "method": "smart_project+pack"
+        },
+        {
+          "step": "bake",
+          "duration_s": 6.38,
+          "size": 1024,
+          "samples": 16,
+          "cage_extrusion": 0.0176,
+          "projection_axis": "X",
+          "projection_mirror": false,
+          "projection_iou": 0.698,
+          "basecolor_source": "concept_projection",
+          "normal_convention": "opengl",
+          "files": {
+            "basecolor": "bake_basecolor.png",
+            "normal": "bake_normal_gl.png",
+            "ao": "bake_ao.png"
+          }
+        },
+        {
+          "step": "collision",
+          "duration_s": 0.0,
+          "type": "box",
+          "method": "box",
+          "hulls": 1,
+          "hull_verts": [
+            8
+          ]
+        },
+        {
+          "step": "lods",
+          "duration_s": 0.04,
+          "lod0_tris": 2500,
+          "lods": [
+            {
+              "lod": 1,
+              "ratio": 0.5,
+              "tris": 1250,
+              "file": "SM_AmmoCrate_LOD1.fbx"
+            },
+            {
+              "lod": 2,
+              "ratio": 0.25,
+              "tris": 624,
+              "file": "SM_AmmoCrate_LOD2.fbx"
+            }
+          ]
+        },
+        {
+          "step": "export",
+          "duration_s": 0.01,
+          "tris": 2500,
+          "verts": 1192,
+          "bbox_m": [
+            0.6462,
+            0.8801,
+            0.599
+          ],
+          "uv_layers": 1,
+          "uv_coverage": 0.3828,
+          "uv_overlap": 0.0013,
+          "uv_out_of_bounds": 0.0,
+          "file": "SM_AmmoCrate.fbx",
+          "ucx": 1
+        }
+      ],
+      "final": {
+        "tris": 2500,
+        "bbox_m": [
+          0.6462,
+          0.8801,
+          0.599
+        ],
+        "uv_layers": 1,
+        "uv_coverage": 0.3828,
+        "uv_overlap": 0.0013,
+        "uv_out_of_bounds": 0.0
+      },
+      "warnings": [],
+      "lods": [
+        {
+          "lod": 1,
+          "ratio": 0.5,
+          "tris": 1250,
+          "file": "SM_AmmoCrate_LOD1.fbx"
+        },
+        {
+          "lod": 2,
+          "ratio": 0.25,
+          "tris": 624,
+          "file": "SM_AmmoCrate_LOD2.fbx"
+        }
+      ],
+      "bake": {
+        "projection_axis": "X",
+        "projection_mirror": false,
+        "projection_iou": 0.698,
+        "basecolor_source": "concept_projection",
+        "normal_convention": "opengl"
+      }
+    }
+  },
+  {
+    "case": "organic",
+    "asset": "TreeStump",
+    "params": {
+      "asset": "TreeStump",
+      "prompt": "an old tree stump with exposed gnarled roots and patches of moss, game prop, single object, centered, whole object in view, three-quarter front view, plain white background, soft even studio lighting, no cast shadow",
+      "seed": 7,
+      "target_height_m": 0.7,
+      "target_tris": 5000,
+      "collision": "convex"
+    },
+    "concept_image": "smoke/smoke-20261208-032935-81e9bd.png",
+    "concept_s": 36.311,
+    "wall_s": 99.0,
+    "job_id": "mesh_20261208_033012_ef2515",
+    "status": "done",
+    "error": null,
+    "total_server_s": 60.237,
+    "steps": {
+      "queue_wait": 0.01,
+      "preflight": 0.16,
+      "meshgen_generate": 44.89,
+      "meshgen_download": 0.09,
+      "blender_process": 14.36,
+      "texture_pack": 0.67,
+      "write_exchange": 0.06
+    },
+    "meshgen": "hunyuan3d-2mini:hunyuan3d-dit-v2-mini-turbo faces=200000 bg=rembg:0.65s load=24.95s gen=5.28s post=11.98s export=0.05s offload=module peak_alloc=2452MB peak_reserved=2590MB device_used_after=2872MB",
+    "blender": "import=0.26s tris=200000; clean=1.26s tris=199996; scale_pivot=0.02s tris=199996; decimate=3.44s tris=5000; uv=0.11s tris=5000 uv_overlap=0.0013; bake=6.42s; collision=0.01s; lods=0.12s; export=0.02s tris=5000 uv_overlap=0.0013",
+    "outputs": [
+      "jobs/mesh_20261208_033012_ef2515/SM_TreeStump.fbx",
+      "jobs/mesh_20261208_033012_ef2515/SM_TreeStump_LOD1.fbx",
+      "jobs/mesh_20261208_033012_ef2515/SM_TreeStump_LOD2.fbx",
+      "jobs/mesh_20261208_033012_ef2515/T_TreeStump_D.png",
+      "jobs/mesh_20261208_033012_ef2515/T_TreeStump_N.png",
+      "jobs/mesh_20261208_033012_ef2515/T_TreeStump_ORM.png",
+      "jobs/mesh_20261208_033012_ef2515/concept_input.png",
+      "jobs/mesh_20261208_033012_ef2515/mesh_report.json"
+    ],
+    "blender_report": {
+      "steps": [
+        {
+          "step": "import",
+          "duration_s": 0.26,
+          "tris": 200000,
+          "verts": 99932,
+          "bbox_m": [
+            1.9335,
+            1.9479,
+            1.7238
+          ],
+          "has_texture": false
+        },
+        {
+          "step": "clean",
+          "duration_s": 1.26,
+          "tris": 199996,
+          "verts": 99930,
+          "bbox_m": [
+            1.9335,
+            1.9479,
+            1.7238
+          ],
+          "merged_verts": 2,
+          "parts": 1,
+          "removed_parts": 0,
+          "removed_faces": 0
+        },
+        {
+          "step": "scale_pivot",
+          "duration_s": 0.02,
+          "tris": 199996,
+          "verts": 99930,
+          "bbox_m": [
+            0.7851,
+            0.791,
+            0.7
+          ],
+          "scale": 0.40607,
+          "source_height": 1.7238
+        },
+        {
+          "step": "decimate",
+          "duration_s": 3.44,
+          "tris": 5000,
+          "verts": 2432,
+          "bbox_m": [
+            0.7853,
+            0.7926,
+            0.6989
+          ],
+          "target_tris": 5000
+        },
+        {
+          "step": "uv",
+          "duration_s": 0.11,
+          "tris": 5000,
+          "verts": 2432,
+          "bbox_m": [
+            0.7853,
+            0.7926,
+            0.6989
+          ],
+          "uv_layers": 1,
+          "uv_coverage": 0.2616,
+          "uv_overlap": 0.0013,
+          "uv_out_of_bounds": 0.0,
+          "method": "smart_project+pack"
+        },
+        {
+          "step": "bake",
+          "duration_s": 6.42,
+          "size": 1024,
+          "samples": 16,
+          "cage_extrusion": 0.0159,
+          "projection_axis": "X",
+          "projection_mirror": false,
+          "projection_iou": 0.803,
+          "basecolor_source": "concept_projection",
+          "normal_convention": "opengl",
+          "files": {
+            "basecolor": "bake_basecolor.png",
+            "normal": "bake_normal_gl.png",
+            "ao": "bake_ao.png"
+          }
+        },
+        {
+          "step": "collision",
+          "duration_s": 0.01,
+          "type": "convex",
+          "method": "convex",
+          "hulls": 1,
+          "hull_verts": [
+            64
+          ]
+        },
+        {
+          "step": "lods",
+          "duration_s": 0.12,
+          "lod0_tris": 5000,
+          "lods": [
+            {
+              "lod": 1,
+              "ratio": 0.5,
+              "tris": 2500,
+              "file": "SM_TreeStump_LOD1.fbx"
+            },
+            {
+              "lod": 2,
+              "ratio": 0.25,
+              "tris": 1250,
+              "file": "SM_TreeStump_LOD2.fbx"
+            }
+          ]
+        },
+        {
+          "step": "export",
+          "duration_s": 0.02,
+          "tris": 5000,
+          "verts": 2432,
+          "bbox_m": [
+            0.7853,
+            0.7926,
+            0.6989
+          ],
+          "uv_layers": 1,
+          "uv_coverage": 0.2616,
+          "uv_overlap": 0.0013,
+          "uv_out_of_bounds": 0.0,
+          "file": "SM_TreeStump.fbx",
+          "ucx": 1
+        }
+      ],
+      "final": {
+        "tris": 5000,
+        "bbox_m": [
+          0.7853,
+          0.7926,
+          0.6989
+        ],
+        "uv_layers": 1,
+        "uv_coverage": 0.2616,
+        "uv_overlap": 0.0013,
+        "uv_out_of_bounds": 0.0
+      },
+      "warnings": [],
+      "lods": [
+        {
+          "lod": 1,
+          "ratio": 0.5,
+          "tris": 2500,
+          "file": "SM_TreeStump_LOD1.fbx"
+        },
+        {
+          "lod": 2,
+          "ratio": 0.25,
+          "tris": 1250,
+          "file": "SM_TreeStump_LOD2.fbx"
+        }
+      ],
+      "bake": {
+        "projection_axis": "X",
+        "projection_mirror": false,
+        "projection_iou": 0.803,
+        "basecolor_source": "concept_projection",
+        "normal_convention": "opengl"
+      }
+    }
+  },
+  {
+    "case": "openings",
+    "asset": "SlatChair",
+    "params": {
+      "asset": "SlatChair",
+      "prompt": "a simple wooden chair with an open slatted backrest and four thin legs, game prop, single object, centered, whole object in view, three-quarter front view, plain white background, soft even studio lighting, no cast shadow",
+      "seed": 7,
+      "target_height_m": 1.0,
+      "target_tris": 5000,
+      "collision": "decomp",
+      "max_hulls": 8
+    },
+    "concept_image": "smoke/smoke-20261208-033114-c2978f.png",
+    "concept_s": 30.22,
+    "wall_s": 82.5,
+    "job_id": "mesh_20261208_033145_f6b5be",
+    "status": "done",
+    "error": null,
+    "total_server_s": 51.688,
+    "steps": {
+      "queue_wait": 0.02,
+      "preflight": 0.17,
+      "meshgen_generate": 30.57,
+      "meshgen_download": 0.08,
+      "blender_process": 20.35,
+      "texture_pack": 0.46,
+      "write_exchange": 0.05
+    },
+    "meshgen": "hunyuan3d-2mini:hunyuan3d-dit-v2-mini-turbo faces=200000 bg=rembg:0.59s load=22.14s gen=4.72s post=1.22s export=0.03s offload=module peak_alloc=2452MB peak_reserved=2590MB device_used_after=2852MB",
+    "blender": "import=0.25s tris=200000; clean=0.81s tris=199926; scale_pivot=0.01s tris=199926; decimate=2.8s tris=5000; uv=0.01s tris=5000 uv_overlap=0.0003; bake=5.88s; collision=6.52s; lods=0.11s; export=0.03s tris=5000 uv_overlap=0.0003",
+    "outputs": [
+      "jobs/mesh_20261208_033145_f6b5be/SM_SlatChair.fbx",
+      "jobs/mesh_20261208_033145_f6b5be/SM_SlatChair_LOD1.fbx",
+      "jobs/mesh_20261208_033145_f6b5be/SM_SlatChair_LOD2.fbx",
+      "jobs/mesh_20261208_033145_f6b5be/T_SlatChair_D.png",
+      "jobs/mesh_20261208_033145_f6b5be/T_SlatChair_N.png",
+      "jobs/mesh_20261208_033145_f6b5be/T_SlatChair_ORM.png",
+      "jobs/mesh_20261208_033145_f6b5be/concept_input.png",
+      "jobs/mesh_20261208_033145_f6b5be/mesh_report.json"
+    ],
+    "blender_report": {
+      "steps": [
+        {
+          "step": "import",
+          "duration_s": 0.25,
+          "tris": 200000,
+          "verts": 99986,
+          "bbox_m": [
+            1.0246,
+            1.1176,
+            1.9615
+          ],
+          "has_texture": false
+        },
+        {
+          "step": "clean",
+          "duration_s": 0.81,
+          "tris": 199926,
+          "verts": 99949,
+          "bbox_m": [
+            1.0246,
+            1.1176,
+            1.9615
+          ],
+          "merged_verts": 37,
+          "parts": 1,
+          "removed_parts": 0,
+          "removed_faces": 0
+        },
+        {
+          "step": "scale_pivot",
+          "duration_s": 0.01,
+          "tris": 199926,
+          "verts": 99949,
+          "bbox_m": [
+            0.5223,
+            0.5698,
+            1.0
+          ],
+          "scale": 0.50981,
+          "source_height": 1.9615
+        },
+        {
+          "step": "decimate",
+          "duration_s": 2.8,
+          "tris": 5000,
+          "verts": 2486,
+          "bbox_m": [
+            0.5229,
+            0.5706,
+            0.9997
+          ],
+          "target_tris": 5000
+        },
+        {
+          "step": "uv",
+          "duration_s": 0.01,
+          "tris": 5000,
+          "verts": 2486,
+          "bbox_m": [
+            0.5229,
+            0.5706,
+            0.9997
+          ],
+          "uv_layers": 1,
+          "uv_coverage": 0.3688,
+          "uv_overlap": 0.0003,
+          "uv_out_of_bounds": 0.0,
+          "method": "smart_project+pack"
+        },
+        {
+          "step": "bake",
+          "duration_s": 5.88,
+          "size": 1024,
+          "samples": 16,
+          "cage_extrusion": 0.02,
+          "projection_axis": "X",
+          "projection_mirror": false,
+          "projection_iou": 0.431,
+          "basecolor_source": "concept_projection",
+          "normal_convention": "opengl",
+          "files": {
+            "basecolor": "bake_basecolor.png",
+            "normal": "bake_normal_gl.png",
+            "ao": "bake_ao.png"
+          }
+        },
+        {
+          "step": "collision",
+          "duration_s": 6.52,
+          "type": "decomp",
+          "method": "coacd(threshold=0.05,max=8)",
+          "hulls": 8,
+          "hull_verts": [
+            65,
+            56,
+            64,
+            64,
+            64,
+            64,
+            64,
+            64
+          ]
+        },
+        {
+          "step": "lods",
+          "duration_s": 0.11,
+          "lod0_tris": 5000,
+          "lods": [
+            {
+              "lod": 1,
+              "ratio": 0.5,
+              "tris": 2500,
+              "file": "SM_SlatChair_LOD1.fbx"
+            },
+            {
+              "lod": 2,
+              "ratio": 0.25,
+              "tris": 1250,
+              "file": "SM_SlatChair_LOD2.fbx"
+            }
+          ]
+        },
+        {
+          "step": "export",
+          "duration_s": 0.03,
+          "tris": 5000,
+          "verts": 2486,
+          "bbox_m": [
+            0.5229,
+            0.5706,
+            0.9997
+          ],
+          "uv_layers": 1,
+          "uv_coverage": 0.3688,
+          "uv_overlap": 0.0003,
+          "uv_out_of_bounds": 0.0,
+          "file": "SM_SlatChair.fbx",
+          "ucx": 8
+        }
+      ],
+      "final": {
+        "tris": 5000,
+        "bbox_m": [
+          0.5229,
+          0.5706,
+          0.9997
+        ],
+        "uv_layers": 1,
+        "uv_coverage": 0.3688,
+        "uv_overlap": 0.0003,
+        "uv_out_of_bounds": 0.0
+      },
+      "warnings": [
+        "模型剪影与概念图对不上（IoU=0.43），投影颜色可能错位"
+      ],
+      "lods": [
+        {
+          "lod": 1,
+          "ratio": 0.5,
+          "tris": 2500,
+          "file": "SM_SlatChair_LOD1.fbx"
+        },
+        {
+          "lod": 2,
+          "ratio": 0.25,
+          "tris": 1250,
+          "file": "SM_SlatChair_LOD2.fbx"
+        }
+      ],
+      "bake": {
+        "projection_axis": "X",
+        "projection_mirror": false,
+        "projection_iou": 0.431,
+        "basecolor_source": "concept_projection",
+        "normal_convention": "opengl"
+      }
+    }
+  }
+]

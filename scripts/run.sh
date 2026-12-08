@@ -55,11 +55,21 @@ compose() {
     --env-file "$RUNTIME_ENV" "$@"
 }
 
+# 本机要启动的服务：.env 里填了 COMFYUI_URL / MESHGEN_URL 时，对应生成服务在远端，本机不启动
+local_services() {
+  local svc=()
+  [[ -z "$(env_get COMFYUI_URL '')" ]] && svc+=(comfyui)
+  [[ -z "$(env_get MESHGEN_URL '')" ]] && svc+=(meshgen)
+  echo "${svc[*]} blender orchestrator"
+}
+
 orch_url() { echo "http://127.0.0.1:$(env_get ORCHESTRATOR_PORT 8765)"; }
 
 do_run() {
-  step "启动 comfyui + orchestrator，等待健康检查"
-  compose up -d --wait --wait-timeout 600 comfyui orchestrator
+  local svc; svc="$(local_services)"
+  step "启动 $svc，等待健康检查"
+  # shellcheck disable=SC2086
+  compose up -d --wait --wait-timeout 600 $svc
   ok "orchestrator $(orch_url)/health"
 }
 
@@ -77,6 +87,11 @@ do_smoke() {
     img="$(echo "$out" | python3 -c 'import json,sys;print(json.load(sys.stdin)["image"])')"
     if [[ -f "$EXCHANGE_DIR/$img" ]]; then ok "出图: $EXCHANGE_DIR/$img"; else bad "出图文件不存在: $img"; fails=$((fails+1)); fi
   else bad "出图失败: ${out:-}"; fails=$((fails+1)); fi
+  if out="$(curl -fsS "$(orch_url)/health")" && [[ "$out" == *'"blender":{"ok":true'* ]]; then
+    ok "blender 可达"; else bad "blender 不可达"; fails=$((fails+1)); fi
+  step "P3 图生 3D 真实任务（约 3–6 分钟）"
+  if out="$(compose exec -T orchestrator python -m app.p3_smoke 2>&1 | grep '^{' | tail -n1)" && [[ "$out" == *'"status": "done"'* ]]; then
+    ok "P3 图生 3D: $(echo "$out" | head -c 300)"; else bad "P3 图生 3D: ${out:-}"; fails=$((fails+1)); fi
   (( fails == 0 )) && ok "冒烟测试全部通过" || { bad "冒烟测试 $fails 项失败"; exit 1; }
 }
 
@@ -90,7 +105,7 @@ do_doctor() {
 
 MODE="${1:-}"
 case "$MODE" in
-  build)  init_runtime; compose --profile tools build comfyui orchestrator models ;;
+  build)  init_runtime; compose --profile tools build comfyui meshgen blender orchestrator models ;;
   models) init_runtime; compose --profile tools run --rm models "/manifests/$PROFILE.txt" ;;
   run)    init_runtime; do_run ;;
   smoke)  init_runtime; do_smoke ;;

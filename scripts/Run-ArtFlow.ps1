@@ -9,15 +9,18 @@
 
   -Mode Doctor        只读体检：GPU / WSL / Docker / 容器内 GPU / UE 5.8 / Git LFS / 磁盘 / 端口，
                       结果写到 docs/environment/<ARTFLOW_MACHINE>.md
-  -Mode Build         构建镜像（comfyui / orchestrator / models）
+  -Mode Build         构建镜像（comfyui / meshgen / blender / orchestrator / models）
   -Mode Models        按当前档位清单下载模型到 named volume（可重复执行，已下载的跳过）
   -Mode Run           启动服务并等待健康检查通过
-  -Mode Smoke         冒烟测试：容器内 GPU、单元测试、健康检查、ComfyUI 真实出图、P2 概念图 / 无缝贴图真实任务；
-                      加 -WithUE 再验证 UE 里 import artflow；加 -Quick 跳过 P2 真实任务（省几分钟）
+  -Mode Smoke         冒烟测试：容器内 GPU、单元测试、健康检查、ComfyUI 真实出图、P2 概念图 / 无缝贴图真实任务、
+                      P3 图生 3D 真实任务；
+                      加 -WithUE 再验证 UE 里 import artflow；加 -Quick 跳过 P2 / P3 真实任务（省几分钟）
   -Mode UETest        在已打开的 UE 编辑器里跑回归测试，通过 Python Remote Execution 发送脚本：
                       -Phase P1（默认）规范检查：生成测试资产 → 检出 → 修复 → 撤销，结果 Saved/ArtFlow/validation_selftest.json
                       -Phase P2 概念图 / 贴图端到端：摆测试网格 → 截图 → 生成 → 导入 → 校验 metadata / 规范 / 耗时 / 撤销，
                                 结果 Saved/ArtFlow/p2_selftest.json
+                      -Phase P3 图生 3D 端到端：概念图 → meshgen → Blender → 导入 → 校验 LOD / 碰撞 / 尺寸 / 材质 / 规范 / 撤销，
+                                结果 Saved/ArtFlow/p3_selftest.json
   -Mode Stop          停止服务（保留数据卷）
   -Mode Logs          查看服务日志
   -Mode ExportModels  把模型卷打包成 tar（拷到另一台机器用）；-Archive 指定路径
@@ -33,7 +36,7 @@ param(
     [string]$Mode,
     [switch]$WithUE,
     [switch]$Quick,
-    [ValidateSet('P1', 'P2')]
+    [ValidateSet('P1', 'P2', 'P3')]
     [string]$Phase = 'P1',
     [string]$Archive
 )
@@ -147,6 +150,14 @@ function Invoke-Compose($Rt, [string[]]$ComposeArgs, [switch]$Capture) {
     return Invoke-Native 'docker' $all -Capture:$Capture
 }
 
+# 本机要启动的服务：.env 里填了 COMFYUI_URL / MESHGEN_URL 时，对应生成服务在远端，本机不启动
+function Get-LocalServices($Rt) {
+    $svc = @()
+    if (-not (Get-Cfg $Rt.Cfg 'COMFYUI_URL' '')) { $svc += 'comfyui' }
+    if (-not (Get-Cfg $Rt.Cfg 'MESHGEN_URL' '')) { $svc += 'meshgen' }
+    return $svc + @('blender', 'orchestrator')
+}
+
 function Find-UERoot($Cfg) {
     $explicit = Get-Cfg $Cfg 'UE_ROOT' ''
     if ($explicit) { return $explicit }
@@ -233,7 +244,7 @@ function Invoke-Doctor {
 function Invoke-Build {
     $rt = Initialize-Runtime
     Write-Step '构建镜像（首次需下载基础镜像和依赖，约 10–30 分钟）'
-    $r = Invoke-Compose $rt @('--profile', 'tools', 'build', 'comfyui', 'orchestrator', 'models')
+    $r = Invoke-Compose $rt @('--profile', 'tools', 'build', 'comfyui', 'meshgen', 'blender', 'orchestrator', 'models')
     if ($r.Code -ne 0) { throw "镜像构建失败（exit $($r.Code)）" }
     Write-Ok '镜像构建完成'
 }
@@ -248,10 +259,17 @@ function Invoke-Models {
 
 function Invoke-Run($Rt) {
     if (-not $Rt) { $Rt = Initialize-Runtime }
-    Write-Step '启动 comfyui + orchestrator，等待健康检查（ComfyUI 首次启动约 1–3 分钟）'
-    $r = Invoke-Compose $Rt @('up', '-d', '--wait', '--wait-timeout', '600', 'comfyui', 'orchestrator')
+    $svc = Get-LocalServices $Rt
+    Write-Step "启动 $($svc -join ' + ')，等待健康检查（ComfyUI 首次启动约 1–3 分钟）"
+    # 先停掉改成远端的那些本机容器，避免白占显存
+    $remote = @('comfyui', 'meshgen') | Where-Object { $_ -notin $svc }
+    if ($remote) { [void](Invoke-Compose $Rt (@('stop') + $remote) -Capture) }
+    $r = Invoke-Compose $Rt (@('up', '-d', '--wait', '--wait-timeout', '600') + $svc)
     if ($r.Code -ne 0) { throw '服务启动失败，运行 -Mode Logs 查看日志' }
-    Write-Ok "ComfyUI      http://127.0.0.1:$(Get-Cfg $Rt.Cfg 'COMFYUI_PORT' '8188')"
+    $cu = Get-Cfg $Rt.Cfg 'COMFYUI_URL' ''
+    $mu = Get-Cfg $Rt.Cfg 'MESHGEN_URL' ''
+    if ($cu) { Write-Ok "ComfyUI      远端 $cu" } else { Write-Ok "ComfyUI      http://127.0.0.1:$(Get-Cfg $Rt.Cfg 'COMFYUI_PORT' '8188')" }
+    if ($mu) { Write-Ok "meshgen      远端 $mu" } else { Write-Ok "meshgen      http://127.0.0.1:$(Get-Cfg $Rt.Cfg 'MESHGEN_PORT' '8190')/health" }
     Write-Ok "orchestrator http://127.0.0.1:$(Get-Cfg $Rt.Cfg 'ORCHESTRATOR_PORT' '8765')/health"
     return $Rt
 }
@@ -341,6 +359,32 @@ function Invoke-Smoke {
         }
     }
 
+    # ---- P3：meshgen / blender ----
+    if ('meshgen' -in (Get-LocalServices $rt)) {
+        $m = Invoke-Compose $rt @('exec', '-T', 'meshgen', 'pytest') -Capture
+        $mLine = @($m.Out -split "`n" | Where-Object { $_ -match '(passed|failed|error)' }) | Select-Object -Last 1
+        Add-Result 'meshgen 单元测试' ($m.Code -eq 0) "$mLine"
+    }
+    try {
+        $h = Invoke-RestMethod "$orch/health" -TimeoutSec 30
+        $mg = $h.mesh.meshgen; $bl = $h.mesh.blender
+        Add-Result 'meshgen 可达' ([bool]$mg.ok) "$($mg.url) 后端=$($mg.backend) offload=$($mg.offload) $($mg.error)"
+        Add-Result 'blender 可达' ([bool]$bl.ok) "$($bl.blender) coacd=$($bl.coacd) $($bl.error)"
+    } catch { Add-Result 'meshgen / blender 可达' $false "$_" }
+    if ($Quick) {
+        Write-Note '跳过 P3 真实任务（-Quick）'
+    } else {
+        Write-Note 'P3 真实任务：ComfyUI 出一张道具图 → Hunyuan3D → Blender（约 3–6 分钟）'
+        $p3 = Invoke-Compose $rt @('exec', '-T', 'orchestrator', 'python', '-m', 'app.p3_smoke') -Capture
+        $p3Line = @($p3.Out -split "`n" | Where-Object { $_.StartsWith('{') }) | Select-Object -Last 1
+        if ($p3Line) {
+            $r = ($p3Line | ConvertFrom-Json).mesh
+            Add-Result 'P3 图生 3D' ($r.status -eq 'done') "$($r.job_id) $($r.status)，服务端合计 $($r.total_server_s)s；$($r.meshgen) $($r.error)"
+        } else {
+            Add-Result 'P3 图生 3D' $false ((($p3.Out -split "`n") | Select-Object -Last 3) -join ' ')
+        }
+    }
+
     if ($WithUE) {
         $u = Invoke-UESmoke $rt
         Add-Result 'UE import artflow' $u.Ok $u.Detail
@@ -365,6 +409,7 @@ function Invoke-UETest {
     $exec = Join-Path $RepoRoot 'scripts\ue_exec.py'
     $env:UE_ROOT = $ue
     if ($Phase -eq 'P2') { Invoke-UETestP2 $py $exec; return }
+    if ($Phase -eq 'P3') { Invoke-UETestP3 $py $exec; return }
     Write-Step '在已打开的 UE 编辑器里运行 P1 规范检查回归测试（会删除并重建 /Game/ArtFlow/Tests 等测试目录）'
     $r = Invoke-Native $py @($exec, '-f', (Join-Path $RepoRoot 'scripts\ue_p1_test.py'))
     if ($r.Code -ne 0) { Write-Bad 'UE 回归测试未通过（详情见上方输出与 Saved/ArtFlow/validation_selftest.json）'; exit 1 }
@@ -373,13 +418,25 @@ function Invoke-UETest {
 
 function Invoke-UETestP2($Py, $Exec) {
     Write-Step 'P2 端到端：编辑器里摆测试网格 → 截图 → 生成概念图 + 贴图 → 导入 → 校验（需要服务已启动，约 2–4 分钟）'
-    $result = Join-Path $RepoRoot 'ue\ArtFlowDemo\Saved\ArtFlow\p2_selftest.json'
-    if (Test-Path $result) { Remove-Item $result -Force }
     # 先按依赖顺序热重载 P2 模块，改完代码不用重启编辑器就能复测
     $code = 'import importlib, artflow.client as a, artflow.capture.materials as b, artflow.capture.scene_capture as c, ' +
             'artflow.importers.generated as d, artflow.generate as e, artflow.selftest_p2 as t' + "`n" +
             'for m in (a, b, c, d, e, t): importlib.reload(m)' + "`n" + 't.start()'
-    $r = Invoke-Native $Py @($Exec, '-c', $code)
+    Invoke-UETestAsync $Py $Exec 'P2' 'p2_selftest.json' $code @('concept', 'texture')
+}
+
+function Invoke-UETestP3($Py, $Exec) {
+    Write-Step 'P3 端到端：ComfyUI 出概念图 → 图生 3D → Blender → 导入 → 校验 LOD / 碰撞 / 尺寸 / 材质 / 规范 / 撤销（需要服务已启动，约 3–5 分钟）'
+    $code = 'import importlib, artflow.client as a, artflow.importers.generated as b, artflow.materials.masters as c, ' +
+            'artflow.importers.mesh as d, artflow.generate as e, artflow.selftest_p3 as t' + "`n" +
+            'for m in (a, b, c, d, e, t): importlib.reload(m)' + "`n" + 't.start()'
+    Invoke-UETestAsync $Py $Exec 'P3' 'p3_selftest.json' $code @()
+}
+
+function Invoke-UETestAsync($Py, $Exec, [string]$Name, [string]$File, [string]$Code, [string[]]$SummaryKeys) {
+    $result = Join-Path $RepoRoot "ue\ArtFlowDemo\Saved\ArtFlow\$File"
+    if (Test-Path $result) { Remove-Item $result -Force }
+    $r = Invoke-Native $Py @($Exec, '-c', $Code)
     if ($r.Code -ne 0) { Write-Bad '发起自测失败（编辑器没开或 Python Remote Execution 未启用）'; exit 1 }
     # 生成在编辑器里异步进行，这里只轮询结果文件，不占用编辑器
     $deadline = (Get-Date).AddMinutes(30)
@@ -396,13 +453,16 @@ function Invoke-UETestP2($Py, $Exec) {
         $d = ($c.detail | ConvertTo-Json -Compress -Depth 4)
         if ($c.pass) { Write-Ok "$($c.check)  $d" } else { Write-Bad "$($c.check)  $d" }
     }
-    foreach ($k in @('concept', 'texture')) {
-        $s = $j.summary.$k
-        if ($s) { Write-Note "$k $($s.job_id)：UE 侧总耗时 $($s.elapsed_s)s，服务端合计 $($s.total_server_s)s → $($s.folder)" }
+    $sums = @()
+    if ($SummaryKeys.Count) { foreach ($k in $SummaryKeys) { if ($j.summary.$k) { $sums += ,@($k, $j.summary.$k) } } }
+    elseif ($j.summary) { $sums += ,@($Name, $j.summary) }
+    foreach ($p in $sums) {
+        $s = $p[1]
+        Write-Note "$($p[0]) $($s.job_id)：UE 侧总耗时 $($s.elapsed_s)s，服务端合计 $($s.total_server_s)s → $($s.folder)"
     }
     if ($j.error) { Write-Bad $j.error }
-    if (-not $j.ok) { Write-Bad "P2 端到端自测未通过（$result）"; exit 1 }
-    Write-Ok 'P2 端到端自测通过'
+    if (-not $j.ok) { Write-Bad "$Name 端到端自测未通过（$result）"; exit 1 }
+    Write-Ok "$Name 端到端自测通过"
 }
 
 function Invoke-ModelArchive([bool]$Export) {

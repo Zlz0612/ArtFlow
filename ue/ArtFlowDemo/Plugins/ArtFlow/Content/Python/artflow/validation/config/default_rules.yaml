@@ -176,6 +176,7 @@ material:
   # 标量参数范围（MAT-004），参数名精确匹配
   scalar_ranges:
     Roughness: [0.0, 1.0]
+    RoughnessOffset: [-1.0, 1.0]
     Metallic: [0.0, 1.0]
     Specular: [0.0, 1.0]
     Opacity: [0.0, 1.0]

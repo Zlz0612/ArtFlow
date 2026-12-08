@@ -12,6 +12,8 @@ UE 侧步骤耗时（ue_capture / ue_upload / ue_fetch / ue_import）在结束�
     from artflow import generate
     generate.start_concept("weathered wooden treasure chest, painterly")
     generate.start_texture("mossy cobblestone", asset="Cobble")
+    generate.start_mesh_from_selection(target_height_m=0.8)     # P3：选中一张概念图贴图 → 图生 3D
+    generate.start_mesh(image_path="E:/ArtFlow/refs/crate.png", asset="Crate")
 """
 
 from __future__ import annotations
@@ -94,6 +96,8 @@ class GenerationRun:
         RUNS.append(self)
         if self.kind == "concept":
             self._capture_and_upload()
+        elif self.kind == "mesh":
+            self._submit_mesh()
         else:
             self._submit_texture()
         return self
@@ -148,10 +152,33 @@ class GenerationRun:
 
         client.run_async(lambda: client.post_json("/texture", self.params), _done, name="ArtFlowTexture")
 
+    # ------------------------------------------------------------ 1''. 提交图生 3D 任务
+    def _submit_mesh(self) -> None:
+        import json
+
+        image_path = self.params.pop("image_path", None)
+        files = {}
+        if image_path:
+            with open(image_path, "rb") as f:
+                files["image"] = (os.path.basename(image_path), f.read(), "image/png")
+        params_json = json.dumps(self.params, ensure_ascii=False)
+        self._set("uploading", "提交图生 3D 任务")
+        t0 = time.time()
+
+        def _done(r: dict) -> None:
+            self._timing("ue_upload", t0, ok=r["ok"])
+            if not r["ok"]:
+                self._fail(f"提交失败：{r['error']}")
+                return
+            self._on_submitted(r["value"])
+
+        client.run_async(lambda: client.post_multipart("/mesh", {"params": params_json}, files), _done,
+                         name="ArtFlowMesh")
+
     # ------------------------------------------------------------ 2. 轮询
     def _on_submitted(self, job: dict) -> None:
         self.job, self.job_id = job, job["job_id"]
-        self._set(job["status"], "已提交，等待 ComfyUI")
+        self._set(job["status"], "已提交，等待生成服务")
         self._poll_handle = unreal.register_slate_post_tick_callback(self._poll_tick)
 
     def _stop_poll(self) -> None:
@@ -228,11 +255,15 @@ class GenerationRun:
     # ------------------------------------------------------------ 4. 导入（游戏线程）
     def _import(self, files: dict[str, str]) -> None:
         from .importers import generated
+        from .importers import mesh as mesh_importer
 
         self._set("importing", "导入 Content Browser")
         t0 = time.time()
         try:
-            self.import_result = generated.import_job(self.job, files)
+            if self.job.get("kind") == "mesh":
+                self.import_result = mesh_importer.import_mesh_job(self.job, files)
+            else:
+                self.import_result = generated.import_job(self.job, files)
         except Exception as exc:  # noqa: BLE001
             self._timing("ue_import", t0, ok=False, note=str(exc))
             self._fail(f"导入失败：{exc}")
@@ -305,6 +336,52 @@ def start_texture(prompt: str, asset: str = "Surface", seed: int | None = None, 
     if seed is not None:
         params["seed"] = seed
     return GenerationRun("texture", params, on_status).start()
+
+
+def start_mesh(source_job: str | None = None, image_path: str | None = None, asset: str | None = None,
+               on_status=None, **extra) -> GenerationRun:
+    """图生 3D。概念图二选一：source_job（P2 概念图任务）或 image_path（本地 PNG / JPG）。
+
+    extra 透传给 orchestrator 的 MeshParams：target_tris / target_height_m / lods / collision / texture_size 等。
+    """
+    if not source_job and not image_path:
+        raise ValueError("需要 source_job 或 image_path")
+    params = dict(extra)
+    if source_job:
+        params["source_job"] = source_job
+    if image_path:
+        params["image_path"] = image_path
+    if asset:
+        params["asset"] = asset
+    return GenerationRun("mesh", params, on_status).start()
+
+
+def mesh_source_from_selection() -> dict:
+    """从 Content Browser 选中的贴图推断概念图来源：
+    优先读 metadata ArtFlow.JobId（P2 生成的概念图）→ source_job；否则用贴图的导入源文件 → image_path。"""
+    eal = unreal.EditorAssetLibrary
+    for obj in unreal.EditorUtilityLibrary.get_selected_assets():
+        if not isinstance(obj, unreal.Texture2D):
+            continue
+        asset = obj.get_name()
+        for prefix in ("T_",):
+            asset = asset[len(prefix):] if asset.startswith(prefix) else asset
+        for suffix in ("_Concept_D", "_D"):
+            asset = asset[:-len(suffix)] if asset.endswith(suffix) else asset
+        job = eal.get_metadata_tag(obj, "ArtFlow.JobId")
+        if job and job.startswith("concept_"):
+            return {"source_job": job, "asset": asset}
+        data = obj.get_editor_property("asset_import_data")
+        src = data.get_first_filename() if data else ""
+        if src and os.path.isfile(src):
+            return {"image_path": src, "asset": asset}
+        raise RuntimeError(f"{obj.get_name()} 既不是 ArtFlow 生成的概念图，也找不到导入源文件")
+    raise RuntimeError("请先在 Content Browser 里选中一张概念图贴图")
+
+
+def start_mesh_from_selection(on_status=None, **extra) -> GenerationRun:
+    src = mesh_source_from_selection()
+    return start_mesh(on_status=on_status, **{**src, **extra})
 
 
 def cancel_all() -> None:

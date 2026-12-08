@@ -8,3 +8,8 @@ xinsir/controlnet-union-sdxl-1.0  diffusion_pytorch_model_promax.safetensors  co
 # P2：IPAdapter Plus（SDXL，ViT-H 图像编码器版）+ 对应的 CLIP Vision
 h94/IP-Adapter  sdxl_models/ip-adapter-plus_sdxl_vit-h.safetensors  ipadapter
 h94/IP-Adapter  models/image_encoder/model.safetensors  clip_vision  CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors
+# P3：图生 3D（tencent/Hunyuan3D-2mini，形体 DiT + FlashVDM 的 turbo VAE），放到 HY3DGEN_MODELS 约定的目录结构
+tencent/Hunyuan3D-2mini  hunyuan3d-dit-v2-mini-turbo/config.yaml  hy3dgen/tencent/Hunyuan3D-2mini/hunyuan3d-dit-v2-mini-turbo
+tencent/Hunyuan3D-2mini  hunyuan3d-dit-v2-mini-turbo/model.fp16.safetensors  hy3dgen/tencent/Hunyuan3D-2mini/hunyuan3d-dit-v2-mini-turbo
+tencent/Hunyuan3D-2mini  hunyuan3d-vae-v2-mini-turbo/config.yaml  hy3dgen/tencent/Hunyuan3D-2mini/hunyuan3d-vae-v2-mini-turbo
+tencent/Hunyuan3D-2mini  hunyuan3d-vae-v2-mini-turbo/model.fp16.safetensors  hy3dgen/tencent/Hunyuan3D-2mini/hunyuan3d-vae-v2-mini-turbo
