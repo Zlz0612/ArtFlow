@@ -14,6 +14,7 @@ UE 侧步骤耗时（ue_capture / ue_upload / ue_fetch / ue_import）在结束�
     generate.start_texture("mossy cobblestone", asset="Cobble")
     generate.start_mesh_from_selection(target_height_m=0.8)     # P3：选中一张概念图贴图 → 图生 3D
     generate.start_mesh(image_path="E:/ArtFlow/refs/crate.png", asset="Crate")
+    generate.start_vfx("fire", "campfire flames")               # P4：一句描述 → 序列帧 → Flipbook → Niagara
 """
 
 from __future__ import annotations
@@ -50,6 +51,7 @@ class GenerationRun:
         self.kind, self.params = kind, params
         self.on_status = on_status
         self.auto_import = auto_import
+        self.import_options: dict = {}     # 传给导入器的额外参数（P4：预览 Actor 的位置等）
         self.state = "init"          # capturing / uploading / queued / running / fetching / importing / done / failed / cancelled
         self.message = ""
         self.job: dict | None = None
@@ -98,6 +100,8 @@ class GenerationRun:
             self._capture_and_upload()
         elif self.kind == "mesh":
             self._submit_mesh()
+        elif self.kind == "vfx":
+            self._submit_json("/vfx", "提交特效序列帧任务")
         else:
             self._submit_texture()
         return self
@@ -151,6 +155,19 @@ class GenerationRun:
             self._on_submitted(r["value"])
 
         client.run_async(lambda: client.post_json("/texture", self.params), _done, name="ArtFlowTexture")
+
+    def _submit_json(self, path: str, label: str) -> None:
+        self._set("uploading", label)
+        t0 = time.time()
+
+        def _done(r: dict) -> None:
+            self._timing("ue_upload", t0, ok=r["ok"])
+            if not r["ok"]:
+                self._fail(f"提交失败：{r['error']}")
+                return
+            self._on_submitted(r["value"])
+
+        client.run_async(lambda: client.post_json(path, self.params), _done, name="ArtFlowSubmit")
 
     # ------------------------------------------------------------ 1''. 提交图生 3D 任务
     def _submit_mesh(self) -> None:
@@ -256,12 +273,15 @@ class GenerationRun:
     def _import(self, files: dict[str, str]) -> None:
         from .importers import generated
         from .importers import mesh as mesh_importer
+        from .importers import vfx as vfx_importer
 
         self._set("importing", "导入 Content Browser")
         t0 = time.time()
         try:
             if self.job.get("kind") == "mesh":
                 self.import_result = mesh_importer.import_mesh_job(self.job, files)
+            elif self.job.get("kind") == "vfx":
+                self.import_result = vfx_importer.import_vfx_job(self.job, files, **self.import_options)
             else:
                 self.import_result = generated.import_job(self.job, files)
         except Exception as exc:  # noqa: BLE001
@@ -382,6 +402,21 @@ def mesh_source_from_selection() -> dict:
 def start_mesh_from_selection(on_status=None, **extra) -> GenerationRun:
     src = mesh_source_from_selection()
     return start_mesh(on_status=on_status, **{**src, **extra})
+
+
+def start_vfx(preset: str = "fire", prompt: str = "", asset: str | None = None, seed: int | None = None,
+              on_status=None, spawn_preview: bool = True, preview_location=None, **extra) -> GenerationRun:
+    """P4 特效：preset = fire / smoke / magic_ring，prompt 是一句描述（可空）。
+    extra 透传给 orchestrator 的 VfxParams：frames / frame_size / denoise / fps / blend 等。
+    导入后复制 Niagara 模板、改 User 参数，并在 preview_location（默认视口前方）摆一个预览 Actor。"""
+    params = {"preset": preset, "prompt": prompt, **extra}
+    if asset:
+        params["asset"] = asset
+    if seed is not None:
+        params["seed"] = seed
+    run = GenerationRun("vfx", params, on_status)
+    run.import_options = {"spawn_preview": spawn_preview, "location": preview_location}
+    return run.start()
 
 
 def cancel_all() -> None:

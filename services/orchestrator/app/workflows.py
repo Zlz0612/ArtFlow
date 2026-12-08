@@ -207,6 +207,112 @@ def build_texture(template: dict[str, Any], settings: Settings, p: TextureParams
     return wf
 
 
+# ---------------------------------------------------------------- P4 特效序列帧（vfx_frames_sdxl.json）
+VFX_WORKFLOW = "vfx_frames_sdxl.json"
+V_CKPT, V_POS, V_NEG, V_DRIVE_IMG, V_SPLIT = "1", "2", "3", "10", "11"
+V_CN_LOADER, V_CN_TYPE, V_CN_APPLY, V_SAMPLER, V_SAVE = "20", "21", "23", "41", "43"
+
+# 预设：驱动帧形状 + 提示词约束 + 图集 / 材质的默认设置。参数来自 P4 小实验（docs/vfx_flipbook.md 第 2 节）
+VFX_PRESETS: dict[str, dict[str, Any]] = {
+    "fire": {
+        "asset": "Fire",
+        "prompt": "flames, burning fire, licking tongues of flame, bright orange and yellow fire, glowing hot core",
+        "blend": "additive", "color": "premultiplied", "fps": 24.0, "temporal_smooth": 0.0,
+    },
+    "smoke": {
+        "asset": "Smoke",
+        "prompt": "soft grey smoke plume, volumetric billowing smoke, wispy edges",
+        "blend": "translucent", "color": "straight", "fps": 16.0, "temporal_smooth": 0.15,
+    },
+    "magic_ring": {
+        "asset": "MagicRing",
+        "prompt": "glowing blue magic circle ring, arcane energy, glowing runes",
+        "blend": "additive", "color": "premultiplied", "fps": 20.0, "temporal_smooth": 0.0,
+    },
+}
+VFX_STYLE_SUFFIX = ", hand painted vfx texture, isolated on pure black background"
+VFX_NEGATIVE = ("lantern, cup, pot, vase, torch, object, ground, floor, scene, landscape, text, "
+                "watermark, frame, border, people")
+
+
+class VfxParams(BaseModel):
+    """P4 特效序列帧。prompt 是「一句描述」，会接在预设的基础描述后面；为空时只用预设描述。"""
+    preset: str = Field("fire", pattern="^(fire|smoke|magic_ring)$")
+    prompt: str = Field("", max_length=1000)
+    negative: str = VFX_NEGATIVE
+    asset: str = ""                       # 空 = 用预设名（Fire / Smoke / MagicRing）
+    seed: int | None = None               # 扩散采样种子：所有帧共用
+    drive_seed: int = Field(7, ge=0)      # 驱动帧噪声种子：换一个就是另一段运动
+    frames: int = Field(16, ge=4, le=64)
+    frame_size: int = Field(512, ge=256, le=1024)
+    chunk: int = Field(4, ge=1, le=16)    # 每次提交给 ComfyUI 的帧数；8GB 卡上 4 最快（实测 8 会换页变慢）
+    steps: int = Field(20, ge=4, le=60)
+    cfg: float = Field(6.0, ge=1.0, le=15.0)
+    denoise: float = Field(0.42, ge=0.1, le=1.0)
+    control_strength: float = Field(0.6, ge=0.0, le=2.0)
+    # 图集
+    cell: int = Field(256, ge=64, le=1024)
+    padding: int = Field(4, ge=0, le=32)
+    max_atlas: int = Field(1024, ge=256, le=4096)   # P1：VFX 目录的贴图上限 1024
+    fps: float | None = Field(None, gt=0, le=120)
+    temporal_smooth: float | None = Field(None, ge=0.0, le=0.33)
+    alpha: str = Field("luma", pattern="^(luma|key|none)$")
+    color: str | None = Field(None, pattern="^(premultiplied|straight)$")
+    blend: str | None = Field(None, pattern="^(additive|translucent)$")
+    mask_with_drive: bool = True          # 用驱动帧的形状遮罩压黑背景里多出来的东西
+
+    @field_validator("asset")
+    @classmethod
+    def _asset(cls, v: str) -> str:
+        return sanitize_asset_name(v) if v.strip() else ""
+
+    @field_validator("frame_size", "cell", "max_atlas")
+    @classmethod
+    def _pow2(cls, v: int) -> int:
+        if v & (v - 1):
+            raise ValueError("必须是 2 的幂")
+        return v
+
+    def resolved(self) -> "VfxParams":
+        """把 None / 空值按预设补齐，返回新对象（写进任务参数，记录真实用到的值）。"""
+        pre = VFX_PRESETS[self.preset]
+        return self.model_copy(update={
+            "asset": self.asset or pre["asset"],
+            "fps": self.fps if self.fps is not None else pre["fps"],
+            "temporal_smooth": (self.temporal_smooth if self.temporal_smooth is not None
+                                else pre["temporal_smooth"]),
+            "color": self.color or pre["color"],
+            "blend": self.blend or pre["blend"],
+        })
+
+    def full_prompt(self) -> str:
+        base = VFX_PRESETS[self.preset]["prompt"]
+        extra = self.prompt.strip()
+        return (f"{extra}, {base}" if extra else base) + VFX_STYLE_SUFFIX
+
+
+def build_vfx_frames(template: dict[str, Any], settings: Settings, p: VfxParams, seed: int,
+                     drive_image: str, grid_cols: int, grid_rows: int, start: int, count: int,
+                     job_id: str) -> dict[str, Any]:
+    """一个分块的工作流：从驱动网格图里取 [start, start+count) 帧做图生图。"""
+    wf = _strip_meta(copy.deepcopy(template))
+    wf[V_CKPT]["inputs"]["ckpt_name"] = settings.image_ckpt
+    wf[V_POS]["inputs"]["text"] = p.full_prompt()
+    wf[V_NEG]["inputs"]["text"] = p.negative
+    wf[V_DRIVE_IMG]["inputs"]["image"] = drive_image
+    wf[V_SPLIT]["inputs"].update(rows=grid_rows, cols=grid_cols, start=start, count=count)
+    wf[V_CN_LOADER]["inputs"]["control_net_name"] = settings.controlnet_file
+    wf[V_CN_APPLY]["inputs"]["strength"] = p.control_strength
+    wf[V_SAMPLER]["inputs"].update(seed=seed, steps=p.steps, cfg=p.cfg, denoise=p.denoise)
+    wf[V_SAVE]["inputs"]["filename_prefix"] = f"artflow/{job_id}/f{start:03d}"
+    if p.control_strength <= 0:
+        for nid in (V_CN_LOADER, V_CN_TYPE, V_CN_APPLY):
+            wf.pop(nid)
+        wf[V_SAMPLER]["inputs"]["positive"] = [V_POS, 0]
+        wf[V_SAMPLER]["inputs"]["negative"] = [V_NEG, 0]
+    return wf
+
+
 def required_models(wf: dict[str, Any]) -> list[tuple[str, str, str]]:
     """从工作流里找出要用到的模型文件：[(节点类, 输入名, 文件名)]，提交前逐个检查是否已下载。"""
     keys = {"CheckpointLoaderSimple": "ckpt_name", "ControlNetLoader": "control_net_name",

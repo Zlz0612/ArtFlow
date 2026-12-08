@@ -3,7 +3,7 @@
 把 ComfyUI、图生 3D、Blender 无头处理和 UE 5.8 编辑器串成一条可演示、可度量的美术资产管线；
 编辑器工具通过 Unreal MCP 开放给 LLM Agent。
 
-> 当前进度：**P3 图生 3D → UE 入库** 已完成（P0 环境、P1 规范检查、P2 ComfyUI + UE 面板、P3 Hunyuan3D + Blender 无头处理 + 自动导入）。各阶段计划见 [CLAUDE.md](CLAUDE.md) 第 5 节。
+> 当前进度：**P4 特效 Flipbook** 已完成（P0 环境、P1 规范检查、P2 ComfyUI + UE 面板、P3 Hunyuan3D + Blender 无头处理 + 自动导入、P4 序列帧 → 图集 → SubUV 材质 → Niagara）。各阶段计划见 [CLAUDE.md](CLAUDE.md) 第 5 节。
 
 ## 架构
 
@@ -46,3 +46,4 @@ Windows 宿主机
 - [docs/comfyui.md](docs/comfyui.md)：ComfyUI 工作流、节点与模型版本
 - [docs/mesh_pipeline.md](docs/mesh_pipeline.md)：P3 图生 3D → Blender → UE 入库（[演示](docs/demo/mesh_pipeline.md)）
 - [docs/meshgen.md](docs/meshgen.md)：meshgen 服务：模型选型、显存实测、远程 GPU 服务器部署
+- [docs/vfx_flipbook.md](docs/vfx_flipbook.md)：P4 特效 Flipbook：序列帧方案评估、拼图集、SubUV 材质、Niagara 模板（[演示](docs/demo/vfx_flipbook.md)，[模板契约 / 手动兜底](docs/vfx_niagara_template.md)）

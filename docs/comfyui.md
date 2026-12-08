@@ -16,7 +16,7 @@ Flux 暂缓的原因：Flux 的 ControlNet Union / IPAdapter 生态在 8 GB 卡�
 | 组件 | 版本 | 位置 |
 |---|---|---|
 | ComfyUI | `v0.9.2`（`.env` 的 `COMFYUI_REF`） | `services/comfyui/Dockerfile` |
-| 镜像 tag | `artflow/comfyui:${COMFYUI_REF}-cu128-p2` | `services/compose.yaml` |
+| 镜像 tag | `artflow/comfyui:${COMFYUI_REF}-cu128-p4` | `services/compose.yaml` |
 | ComfyUI_IPAdapter_plus | commit `a0f451a5113cf9becb0847b92884cb10cbdec0ef`（构建参数 `IPADAPTER_REF`，地址 `IPADAPTER_GIT_URL` 可换镜像） | Dockerfile 里 clone 后删掉 `.git` |
 | artflow_nodes（自写） | 随仓库 | `services/comfyui/custom_nodes/artflow_nodes/` |
 

@@ -59,6 +59,7 @@
 | Flux | **不作为主力**；只在 P2 文档里作为「质量对比实验」：Flux.1-dev GGUF Q4 + T5 放 CPU | 8 GB 加上 Turing 没有 fp8 / bf16，单张预计 2–4 分钟，现场演示太慢；CLAUDE.md 里写的 Flux（fp8）在这台机器上不现实，简历措辞需要相应调整（见第 4 节） |
 | 图生 3D（P3） | **Hunyuan3D-2mini-turbo（只用形体模型）**，自写子模型轮流进显存（module offload） | P3 实测：峰值显存 2.45 GB（allocated），8 GB 卡开着 UE 也能跑；单次 meshgen 40–60 s，其中模型加载约 29 s。Paint（贴图）模型官方要 16 GB 以上，本机不用 |
 | 图生 3D 贴图 | 不用 Paint；Blender 把概念图投影烘焙到低模，再从高模烘法线 / AO | 零显存；正面以外是外推，质量取决于概念图（见 mesh_pipeline.md 第 5 节） |
+| 特效序列帧（P4） | **程序化周期噪声驱动 + SDXL 固定种子逐帧图生图 + ControlNet Union(depth)**；视频模型 Wan2.1-T2V-1.3B 作为 mid 档备选，未实现 | P4 实测：512px，每批 4 帧，16 帧 83–121 s（三个演示特效），不含排队、导入在内 88–131 s；每批 8 帧在 `--lowvram` 下换页，单帧 20 s。零新增下载（见 vfx_flipbook.md 第 2.1 节） |
 | 高配 / 远程 | **不接云 API**（作者决定全部本地）。同一个 meshgen 镜像可以部署到别人的 GPU 服务器，美术机 `.env` 里配 `MESHGEN_URL` + `MESHGEN_API_TOKEN` | 产品化时组里共用一台大显存机器；见 docs/meshgen.md 第 4 节 |
 | LLM（P5 / P6） | Claude Code 通过 MCP 调用（P5）；Dify 里由作者自己配置 LLM Key（P6） | 本地显存放不下可用的 LLM |
 

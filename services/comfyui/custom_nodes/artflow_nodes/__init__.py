@@ -66,11 +66,46 @@ class ArtFlowCircularVAE:
         return (v,)
 
 
+class ArtFlowSplitGrid:
+    """P4：把一张 rows×cols 的网格图拆成 IMAGE batch（行优先），取 [start, start+count) 这几格。
+
+    为什么不逐帧上传：16 帧要 16 次上传、16 个 LoadImage 节点；网格图只要一次上传，
+    分块生成（显存不够时一次只跑 4 帧）也只是改 start / count。
+    """
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+            "image": ("IMAGE",),
+            "rows": ("INT", {"default": 4, "min": 1, "max": 32}),
+            "cols": ("INT", {"default": 4, "min": 1, "max": 32}),
+            "start": ("INT", {"default": 0, "min": 0, "max": 1023}),
+            "count": ("INT", {"default": 0, "min": 0, "max": 1024,
+                              "tooltip": "0 = 从 start 取到最后"}),
+        }}
+
+    RETURN_TYPES = ("IMAGE",)
+    FUNCTION = "split"
+    CATEGORY = "ArtFlow"
+    DESCRIPTION = "网格图 → 帧 batch（序列帧逐帧图生图用）。"
+
+    def split(self, image, rows, cols, start, count):
+        img = image[0]                                   # [H, W, C]
+        h, w = img.shape[0] // rows, img.shape[1] // cols
+        cells = [img[r * h:(r + 1) * h, c * w:(c + 1) * w] for r in range(rows) for c in range(cols)]
+        end = len(cells) if count == 0 else min(len(cells), start + count)
+        if start >= end:
+            raise ValueError(f"start={start} 超出格子数 {len(cells)}")
+        return (torch.stack(cells[start:end], dim=0),)
+
+
 NODE_CLASS_MAPPINGS = {
     "ArtFlowCircularModel": ArtFlowCircularModel,
     "ArtFlowCircularVAE": ArtFlowCircularVAE,
+    "ArtFlowSplitGrid": ArtFlowSplitGrid,
 }
 NODE_DISPLAY_NAME_MAPPINGS = {
     "ArtFlowCircularModel": "ArtFlow 循环填充（模型）",
     "ArtFlowCircularVAE": "ArtFlow 循环填充（VAE）",
+    "ArtFlowSplitGrid": "ArtFlow 网格拆帧",
 }

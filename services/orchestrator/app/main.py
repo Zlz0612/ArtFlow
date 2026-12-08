@@ -18,6 +18,9 @@ P2（异步任务）：
 P3（图生 3D）：
 - POST /mesh                   multipart：params(JSON，MeshParams) + image(可选) → job
                                不传 image 时用 params.source_job 指向的 P2 概念图任务的结果
+P4（特效序列帧）：
+- POST /vfx                    JSON（VfxParams）→ job：驱动帧 → 逐帧图生图 → Flipbook 图集 + 元数据
+- GET  /vfx/presets            可用预设及默认参数（UE 面板下拉框用）
 """
 
 from __future__ import annotations
@@ -43,7 +46,7 @@ from .config import Settings
 from .jobs import JobStore, now_iso
 from .runner import JobRunner
 from .timings import TimingStore
-from .workflows import ConceptParams, MeshParams, TextureParams, resolve_workflow
+from .workflows import VFX_PRESETS, ConceptParams, MeshParams, TextureParams, VfxParams, resolve_workflow
 
 log = logging.getLogger("artflow.orchestrator")
 
@@ -296,6 +299,15 @@ def create_app(settings: Settings | None = None, comfy: ComfyClient | None = Non
         else:
             raise HTTPException(422, "需要上传 image，或在 params 里给 source_job")
         return job_view(runner.submit("mesh", p.model_dump(), {"concept": data}))
+
+    @app.post("/vfx", status_code=202)
+    async def submit_vfx(p: VfxParams) -> dict[str, Any]:
+        # 先按预设补齐 asset / fps / 混合模式等，任务记录里保存的就是实际用到的值
+        return job_view(runner.submit("vfx", p.resolved().model_dump()))
+
+    @app.get("/vfx/presets")
+    async def vfx_presets() -> dict[str, Any]:
+        return {"presets": VFX_PRESETS, "defaults": VfxParams().model_dump()}
 
     @app.get("/jobs")
     async def list_jobs(status: str | None = None, limit: int = 20) -> list[dict[str, Any]]:

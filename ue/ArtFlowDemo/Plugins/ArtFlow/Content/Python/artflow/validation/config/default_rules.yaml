@@ -193,4 +193,4 @@ material:
   max_pixel_instructions: 400
   max_samplers: 16
   # 半透明母版只允许放在这些路径下（MAT-008）
-  translucent_allowed_path_patterns: [/VFX/, /FX/]
+  translucent_allowed_path_patterns: [/VFX/, /FX/, /M_ArtFlow_SubUV/]   # P4 的 SubUV 母版和其他母版放在一起

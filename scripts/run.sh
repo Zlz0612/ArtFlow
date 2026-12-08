@@ -92,6 +92,9 @@ do_smoke() {
   step "P3 图生 3D 真实任务（约 3–6 分钟）"
   if out="$(compose exec -T orchestrator python -m app.p3_smoke 2>&1 | grep '^{' | tail -n1)" && [[ "$out" == *'"status": "done"'* ]]; then
     ok "P3 图生 3D: $(echo "$out" | head -c 300)"; else bad "P3 图生 3D: ${out:-}"; fails=$((fails+1)); fi
+  step "P4 特效序列帧真实任务（约 1–2 分钟）"
+  if out="$(compose exec -T orchestrator python -m app.p4_smoke 2>&1 | grep '^{' | tail -n1)" && [[ "$out" == *'"status": "done"'* ]]; then
+    ok "P4 特效序列帧: $(echo "$out" | head -c 300)"; else bad "P4 特效序列帧: ${out:-}"; fails=$((fails+1)); fi
   (( fails == 0 )) && ok "冒烟测试全部通过" || { bad "冒烟测试 $fails 项失败"; exit 1; }
 }
 

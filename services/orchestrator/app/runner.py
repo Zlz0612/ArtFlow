@@ -17,12 +17,17 @@ P3 图生 3D（kind=mesh）额外的步骤：
     meshgen_download  下载 GLB 和抠图后的输入
     blender_process   清理 / 减面 / UV / 烘焙 / 碰撞 / LOD / 导出 FBX（note 里有每步面数和 UV 重叠）
     texture_pack      Pillow：法线 OpenGL→DirectX、打包 ORM、BaseColor 统一尺寸
+P4 特效序列帧（kind=vfx）额外的步骤：
+    drive_frames      程序化生成驱动帧（周期噪声，首尾循环）并以网格图上传
+    comfyui_generate  分块图生图（note 里有每块耗时）；整批共享同一份初始噪声
+    flipbook_pack     驱动遮罩压黑背景 → 裁边对齐 → 亮度转 Alpha → 拼图集 + 预览 GIF
 UE 侧的 ue_capture / ue_upload / ue_import 由 UE 通过 POST /jobs/{id}/timings 回报。
 """
 
 from __future__ import annotations
 
 import asyncio
+import io
 import json
 import logging
 import random
@@ -33,15 +38,16 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+from PIL import Image
 
 from . import mesh as meshlib
-from . import pbr, refs
+from . import flipbook, pbr, refs, vfx_drive
 from .comfy import ComfyClient, ComfyError
 from .config import Settings
 from .jobs import JobStore, now_iso
 from .timings import TimingStore
-from .workflows import (ConceptParams, MeshParams, TextureParams, build_concept, build_texture, load_template,
-                        required_models, resolve_workflow)
+from .workflows import (VFX_WORKFLOW, ConceptParams, MeshParams, TextureParams, VfxParams, build_concept,
+                        build_texture, build_vfx_frames, load_template, required_models, resolve_workflow)
 
 log = logging.getLogger("artflow.runner")
 
@@ -158,6 +164,8 @@ class JobRunner:
                 outputs, workflow = await self._run_texture(job)
             elif job["kind"] == "mesh":
                 outputs, workflow = await self._run_mesh(job)
+            elif job["kind"] == "vfx":
+                outputs, workflow = await self._run_vfx(job)
             else:
                 raise ValueError(f"未知任务类型 {job['kind']}")
             self.jobs.update(job_id, status="done", ended_at=now_iso(), outputs=outputs,
@@ -196,32 +204,43 @@ class JobRunner:
             if missing:
                 raise PreflightError(f"ComfyUI 缺少模型 {missing}：先运行 Run-ArtFlow.ps1 -Mode Models")
 
+    async def _queue_and_wait(self, job_id: str, wf: dict[str, Any], deadline: float) -> dict[str, Any]:
+        """提交一个工作流并等它完成；分段等待，便于中途响应取消。"""
+        prompt_id = await self.comfy.queue_prompt(wf)
+        outputs = None
+        while outputs is None:
+            self._check_cancel(job_id)
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise ComfyError(f"等待 ComfyUI 超时（{self.settings.job_timeout_s:.0f}s）")
+            try:
+                outputs = await self.comfy.wait_for(prompt_id, min(remaining, 5.0),
+                                                    poll_s=self.settings.poll_s)
+            except ComfyError as exc:
+                if "超时" not in str(exc):
+                    raise
+        self._check_cancel(job_id)
+        return outputs
+
+    @staticmethod
+    def _output_images(outputs: dict[str, Any]) -> list[dict[str, Any]]:
+        return [img for node in outputs.values() for img in node.get("images", [])
+                if img.get("type") == "output"]
+
+    async def _download(self, images: list[dict[str, Any]]) -> list[bytes]:
+        return [await self.comfy.get_image(i["filename"], i.get("subfolder", ""), "output")
+                for i in images]
+
     async def _generate(self, job_id: str, asset: str, wf: dict[str, Any], note: str) -> list[bytes]:
         with self.store.timed(job_id, "comfyui_generate", asset) as t:
             t.note = note
-            prompt_id = await self.comfy.queue_prompt(wf)
-            deadline = time.monotonic() + self.settings.job_timeout_s
-            outputs = None
-            # 分段等待，便于中途响应取消
-            while outputs is None:
-                self._check_cancel(job_id)
-                remaining = deadline - time.monotonic()
-                if remaining <= 0:
-                    raise ComfyError(f"等待 ComfyUI 超时（{self.settings.job_timeout_s:.0f}s）")
-                try:
-                    outputs = await self.comfy.wait_for(prompt_id, min(remaining, 5.0),
-                                                        poll_s=self.settings.poll_s)
-                except ComfyError as exc:
-                    if "超时" not in str(exc):
-                        raise
-            self._check_cancel(job_id)
+            outputs = await self._queue_and_wait(job_id, wf,
+                                                 time.monotonic() + self.settings.job_timeout_s)
         with self.store.timed(job_id, "download_outputs", asset):
-            images = [img for node in outputs.values() for img in node.get("images", [])
-                      if img.get("type") == "output"]
+            images = self._output_images(outputs)
             if not images:
                 raise ComfyError("工作流没有输出图片")
-            return [await self.comfy.get_image(i["filename"], i.get("subfolder", ""), "output")
-                    for i in images]
+            return await self._download(images)
 
     def _write_exchange(self, job: dict, workflow: str, files: dict[str, bytes],
                         outputs: list[dict], meta: dict, extra: dict | None = None) -> list[dict]:
@@ -460,3 +479,71 @@ class JobRunner:
                           "final": report.get("final", {}), "warnings": report.get("warnings", []),
                           "meshgen_stats": ms, "bake": {k: v for k, v in bake.items() if k != "files"}}}
         return self._write_exchange(job, workflow, files, outputs, meta, extra), workflow
+
+    # ------------------------------------------------------------ 特效序列帧
+    async def _run_vfx(self, job: dict) -> tuple[list[dict], str]:
+        job_id, asset = job["job_id"], job["asset"]
+        p = VfxParams(**job["params"]).resolved()
+        st = self.settings
+        template = load_template(st, VFX_WORKFLOW)
+        cols, rows = flipbook.auto_layout(p.frames)
+        sub = f"artflow/{job_id}"
+        probe = build_vfx_frames(template, st, p, p.seed, "x.png", cols, rows, 0, p.chunk, job_id)
+        await self._preflight(job_id, asset, probe)
+
+        with self.store.timed(job_id, "drive_frames", asset) as t:
+            drive = await asyncio.to_thread(vfx_drive.generate, p.preset, p.frames, p.frame_size, p.drive_seed)
+            grid = await asyncio.to_thread(vfx_drive.to_grid_png, drive.frames, cols)
+            drive_path = await self.comfy.upload_image(grid, "drive.png", sub)
+            t.note = f"{p.preset} {p.frames} 帧 {p.frame_size}px 网格 {cols}x{rows} drive_seed={p.drive_seed}"
+
+        frames_png: list[bytes] = []
+        with self.store.timed(job_id, "comfyui_generate", asset) as t:
+            deadline = time.monotonic() + st.job_timeout_s
+            chunk_notes = []
+            for start in range(0, p.frames, p.chunk):
+                count = min(p.chunk, p.frames - start)
+                t0 = time.monotonic()
+                wf = build_vfx_frames(template, st, p, p.seed, drive_path, cols, rows, start, count, job_id)
+                outputs = await self._queue_and_wait(job_id, wf, deadline)
+                images = sorted(self._output_images(outputs), key=lambda i: i["filename"])
+                if len(images) != count:
+                    raise ComfyError(f"第 {start} 帧起的分块应输出 {count} 张，实际 {len(images)} 张")
+                frames_png += await self._download(images)
+                chunk_notes.append(f"{time.monotonic() - t0:.1f}")
+            t.note = (f"{p.frames} 帧 × {p.frame_size}px steps={p.steps} denoise={p.denoise} "
+                      f"cn={p.control_strength} seed={p.seed} chunk={p.chunk} 每块耗时(s)={','.join(chunk_notes)}")
+
+        with self.store.timed(job_id, "flipbook_pack", asset) as t:
+            if p.mask_with_drive:
+                frames = [await asyncio.to_thread(vfx_drive.masked, f, m) for f, m in zip(frames_png, drive.masks)]
+            else:
+                frames = [Image.open(io.BytesIO(f)).convert("RGB") for f in frames_png]
+            opts = flipbook.PackOptions(
+                cols=cols, rows=rows, cell=p.cell, padding=p.padding, alpha=p.alpha, color=p.color,
+                temporal_smooth=p.temporal_smooth, fps=p.fps, loop=True, max_atlas=p.max_atlas,
+                extra={"blend": p.blend, "preset": p.preset, "job_id": job_id})
+            atlas, fmeta = await asyncio.to_thread(flipbook.pack, frames, opts)
+            gif = await asyncio.to_thread(vfx_drive.preview_gif, frames, p.fps)
+            t.note = (f"{fmeta['cols']}x{fmeta['rows']} cell={fmeta['cell']} atlas={fmeta['atlas_width']}"
+                      f" alpha={p.alpha} color={p.color} smooth={p.temporal_smooth} "
+                      f"相邻帧差={fmeta['frame_diff_mean']} 首尾差={fmeta['loop_seam_diff']}")
+
+        tex = f"T_{asset}_Flipbook_D"
+        outputs = [
+            {"role": "flipbook", "file": f"{tex}.png", "name": tex, "usage": "vfx"},
+            {"role": "flipbook_meta", "file": "flipbook.json", "name": "", "usage": "debug"},
+            {"role": "preview", "file": "preview.gif", "name": "", "usage": "debug"},
+            {"role": "drive", "file": "drive_grid.png", "name": "", "usage": "debug"},
+        ]
+        files = {f"{tex}.png": atlas, "flipbook.json": json.dumps(fmeta, ensure_ascii=False, indent=2).encode(),
+                 "preview.gif": gif, "drive_grid.png": grid}
+        job = {**job, "params": {**job["params"], "prompt": p.full_prompt()}}
+        meta = self._base_meta(job, VFX_WORKFLOW, None)
+        meta.update({
+            "ArtFlow.VfxPreset": p.preset, "ArtFlow.DriveSeed": str(p.drive_seed),
+            "ArtFlow.Flipbook": f"{fmeta['cols']}x{fmeta['rows']} frames={fmeta['frames']} fps={fmeta['fps']}",
+            "ArtFlow.Blend": p.blend, "ArtFlow.Denoise": str(p.denoise),
+        })
+        extra = {"flipbook": fmeta}
+        return self._write_exchange(job, VFX_WORKFLOW, files, outputs, meta, extra), VFX_WORKFLOW

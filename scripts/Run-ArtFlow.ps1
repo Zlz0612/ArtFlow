@@ -13,14 +13,16 @@
   -Mode Models        按当前档位清单下载模型到 named volume（可重复执行，已下载的跳过）
   -Mode Run           启动服务并等待健康检查通过
   -Mode Smoke         冒烟测试：容器内 GPU、单元测试、健康检查、ComfyUI 真实出图、P2 概念图 / 无缝贴图真实任务、
-                      P3 图生 3D 真实任务；
-                      加 -WithUE 再验证 UE 里 import artflow；加 -Quick 跳过 P2 / P3 真实任务（省几分钟）
+                      P3 图生 3D 真实任务、P4 特效序列帧真实任务；
+                      加 -WithUE 再验证 UE 里 import artflow；加 -Quick 跳过 P2 / P3 / P4 真实任务（省几分钟）
   -Mode UETest        在已打开的 UE 编辑器里跑回归测试，通过 Python Remote Execution 发送脚本：
                       -Phase P1（默认）规范检查：生成测试资产 → 检出 → 修复 → 撤销，结果 Saved/ArtFlow/validation_selftest.json
                       -Phase P2 概念图 / 贴图端到端：摆测试网格 → 截图 → 生成 → 导入 → 校验 metadata / 规范 / 耗时 / 撤销，
                                 结果 Saved/ArtFlow/p2_selftest.json
                       -Phase P3 图生 3D 端到端：概念图 → meshgen → Blender → 导入 → 校验 LOD / 碰撞 / 尺寸 / 材质 / 规范 / 撤销，
                                 结果 Saved/ArtFlow/p3_selftest.json
+                      -Phase P4 特效端到端：/vfx → 导入图集 → MI → 复制 Niagara 模板 → 预览 Actor → 规范 / 撤销，
+                                结果 Saved/ArtFlow/p4_selftest.json
   -Mode Stop          停止服务（保留数据卷）
   -Mode Logs          查看服务日志
   -Mode ExportModels  把模型卷打包成 tar（拷到另一台机器用）；-Archive 指定路径
@@ -36,7 +38,7 @@ param(
     [string]$Mode,
     [switch]$WithUE,
     [switch]$Quick,
-    [ValidateSet('P1', 'P2', 'P3')]
+    [ValidateSet('P1', 'P2', 'P3', 'P4')]
     [string]$Phase = 'P1',
     [string]$Archive
 )
@@ -385,6 +387,21 @@ function Invoke-Smoke {
         }
     }
 
+    # ---- P4：特效序列帧 ----
+    if ($Quick) {
+        Write-Note '跳过 P4 真实任务（-Quick）'
+    } else {
+        Write-Note 'P4 真实任务：魔法光圈 8 帧 → Flipbook 图集（约 1–2 分钟）'
+        $p4 = Invoke-Compose $rt @('exec', '-T', 'orchestrator', 'python', '-m', 'app.p4_smoke') -Capture
+        $p4Line = @($p4.Out -split "`n" | Where-Object { $_.StartsWith('{') }) | Select-Object -Last 1
+        if ($p4Line) {
+            $r = ($p4Line | ConvertFrom-Json).magic_ring
+            Add-Result 'P4 特效序列帧' ($r.status -eq 'done') "$($r.job_id) $($r.status)，$($r.flipbook)，生成 $($r.generate_s)s，服务端合计 $($r.total_server_s)s $($r.error)"
+        } else {
+            Add-Result 'P4 特效序列帧' $false ((($p4.Out -split "`n") | Select-Object -Last 3) -join ' ')
+        }
+    }
+
     if ($WithUE) {
         $u = Invoke-UESmoke $rt
         Add-Result 'UE import artflow' $u.Ok $u.Detail
@@ -410,6 +427,7 @@ function Invoke-UETest {
     $env:UE_ROOT = $ue
     if ($Phase -eq 'P2') { Invoke-UETestP2 $py $exec; return }
     if ($Phase -eq 'P3') { Invoke-UETestP3 $py $exec; return }
+    if ($Phase -eq 'P4') { Invoke-UETestP4 $py $exec; return }
     Write-Step '在已打开的 UE 编辑器里运行 P1 规范检查回归测试（会删除并重建 /Game/ArtFlow/Tests 等测试目录）'
     $r = Invoke-Native $py @($exec, '-f', (Join-Path $RepoRoot 'scripts\ue_p1_test.py'))
     if ($r.Code -ne 0) { Write-Bad 'UE 回归测试未通过（详情见上方输出与 Saved/ArtFlow/validation_selftest.json）'; exit 1 }
@@ -431,6 +449,14 @@ function Invoke-UETestP3($Py, $Exec) {
             'artflow.importers.mesh as d, artflow.generate as e, artflow.selftest_p3 as t' + "`n" +
             'for m in (a, b, c, d, e, t): importlib.reload(m)' + "`n" + 't.start()'
     Invoke-UETestAsync $Py $Exec 'P3' 'p3_selftest.json' $code @()
+}
+
+function Invoke-UETestP4($Py, $Exec) {
+    Write-Step 'P4 端到端：/vfx 出序列帧 → 导入图集 → MI → 复制 Niagara 模板 → 预览 Actor → 校验 metadata / 规范 / 撤销（需要服务已启动，约 2–3 分钟）'
+    $code = 'import importlib, artflow.client as a, artflow.importers.generated as b, artflow.materials.masters as c, ' +
+            'artflow.importers.vfx as d, artflow.vfx.niagara as n, artflow.generate as e, artflow.selftest_p4 as t' + "`n" +
+            'for m in (a, b, c, n, d, e, t): importlib.reload(m)' + "`n" + 't.start()'
+    Invoke-UETestAsync $Py $Exec 'P4' 'p4_selftest.json' $code @()
 }
 
 function Invoke-UETestAsync($Py, $Exec, [string]$Name, [string]$File, [string]$Code, [string[]]$SummaryKeys) {
