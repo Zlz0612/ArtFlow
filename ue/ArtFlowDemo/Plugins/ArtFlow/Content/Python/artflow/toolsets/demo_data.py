@@ -9,8 +9,7 @@
 用法（编辑器 Python 控制台，或 scripts/ue_exec.py）：
     from artflow.toolsets import demo_data; demo_data.build()
 重复运行不会删旧目录：已有内容时建到新目录 MessyProps_<时分秒>，返回值里有实际路径。
-（实测：同一次编辑器会话里 delete_directory 后立刻在原路径重建同名资产，编辑器会卡死在
- FlushAsyncLoading —— 被删的旧包还排在异步加载队列里。所以换目录，不原地重建。）
+（换目录而不是删掉重建：演示前目录里可能有作者手动改过的东西，不静默删除。）
 """
 
 from __future__ import annotations
@@ -30,8 +29,8 @@ EAL = unreal.EditorAssetLibrary
 def _sphere(root: str, name: str) -> unreal.StaticMesh:
     """复制引擎自带的球体，去掉碰撞、关掉光照贴图 UV（故意不合规）。
 
-    不用 testdata.make_uv_sphere：实测在 P5 会话里它会让编辑器在 build_from_static_mesh_descriptions
-    处卡死（原因未定位，见 docs/agent.md「已知限制」），复制现成网格稳定。"""
+    最初用 testdata.make_uv_sphere（不传 slots），触发了它的死循环（槽位全空时 add_material(None)
+    永远加不上槽位），已在 testdata 里修掉；这里保留复制方案：更快，也不依赖测试工具。"""
     mesh = EAL.duplicate_asset("/Engine/BasicShapes/Sphere", f"{root}/{name}")
     if mesh is None:
         raise RuntimeError(f"复制引擎球体失败：{root}/{name}")

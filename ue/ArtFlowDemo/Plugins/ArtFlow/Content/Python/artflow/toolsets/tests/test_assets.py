@@ -90,9 +90,11 @@ class AssetToolsTest(ArtFlowToolTestCase):
         A.set_nanite([mesh], False, False)
 
     def test_set_nanite_raises_on_wrong_type(self):
-        # 类型由反射层校验：经 JSON（MCP 路径）传错类型的引用会得到工具错误，不会改任何东西
-        err = self.call_json_error(A, "set_nanite", {"meshes": [self.ref(self.fx["texture"])], "enabled": True})
-        self.assertTrue(err)
+        # 类型由反射层校验，进工具函数之前就失败，不会改任何东西。
+        # 不走 call_json_error：测试本身经 MCP 的 AutomationTestToolset 运行时，嵌套 execute_tool 的参数错误
+        # 会冒泡成外层 MCP 调用的错误（测试全过，RunTests 却报错）。MCP 路径的参数错误已在 agent_prompts.md 实测。
+        with self.assertRaises(TypeError):
+            A.set_nanite([self.fx["texture"]], True)
 
     def test_add_simple_collision_replace(self):
         mesh = self.fx["mesh"]

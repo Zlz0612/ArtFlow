@@ -176,10 +176,14 @@ def make_uv_sphere(path: str, radius: float = 50.0, seg_u: int = 32, seg_v: int 
                 desc.create_triangle(group, [vi(*a), vi(*c), vi(*b)])
             if j != seg_v - 1:
                 desc.create_triangle(group, [vi(*a), vi(*d), vi(*c)])
-    for idx, mat in enumerate(slots):
-        mesh.add_material(mat)   # add_material(None) 不会新增槽位，空槽在构建后再置空
-    while len(mesh.get_editor_property("static_materials")) < len(slots):
-        mesh.add_material(slots[0])
+    # add_material(None) 不会新增槽位：空槽先用引擎默认材质占位，构建后再置空。
+    # 以前这里是 `while 槽位不够: add_material(slots[0])`，slots 全是 None 时永远加不上 → 死循环卡死编辑器
+    placeholder = unreal.load_asset("/Engine/EngineMaterials/DefaultMaterial")
+    for mat in slots:
+        mesh.add_material(mat or placeholder)
+    if len(mesh.get_editor_property("static_materials")) != len(slots):
+        raise RuntimeError(f"材质槽数量不对：期望 {len(slots)}，实际 "
+                           f"{len(mesh.get_editor_property('static_materials'))}（{path}）")
     mesh.build_from_static_mesh_descriptions([desc], False, False)
     if any(m is None for m in slots):
         mats = list(mesh.get_editor_property("static_materials"))
