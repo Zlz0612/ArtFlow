@@ -18,6 +18,9 @@ scan:
   # 保存时（Data Validation）只检查这些路径下的资产，避免影响引擎 / 第三方内容
   on_save_prefixes:
     - /Game/ArtFlow
+  # 保存时不检查的路径：P5 Agent 工具的单元测试夹具（故意不合规、测完即删）
+  on_save_exclude_prefixes:
+    - /Game/ArtFlow/Tests/Agent
 
 # ---------------------------------------------------------------- 规则开关与严重度覆盖
 # 例：TEX-011: {enabled: false}  或  MESH-013: {severity: error}

@@ -24,8 +24,11 @@ class ArtFlowAssetValidator(unreal.EditorValidatorBase):
     def k2_can_validate_asset(self, asset):
         if asset is None:
             return False
-        prefixes = cached_config().get("scan.on_save_prefixes") or ["/Game/ArtFlow"]
-        return asset.get_path_name().startswith(tuple(prefixes))
+        cfg = cached_config()
+        prefixes = cfg.get("scan.on_save_prefixes") or ["/Game/ArtFlow"]
+        excluded = cfg.get("scan.on_save_exclude_prefixes") or []
+        path = asset.get_path_name()
+        return path.startswith(tuple(prefixes)) and not (excluded and path.startswith(tuple(excluded)))
 
     @unreal.ufunction(override=True)
     def k2_validate_loaded_asset(self, asset):

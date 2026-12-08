@@ -23,6 +23,8 @@
                                 结果 Saved/ArtFlow/p3_selftest.json
                       -Phase P4 特效端到端：/vfx → 导入图集 → MI → 复制 Niagara 模板 → 预览 Actor → 规范 / 撤销，
                                 结果 Saved/ArtFlow/p4_selftest.json
+                      -Phase P5 Agent 工具：注册数量 / 描述 / dry_run 检查 + Toolset 单元测试，
+                                结果 Saved/ArtFlow/p5_selftest.json
   -Mode Stop          停止服务（保留数据卷）
   -Mode Logs          查看服务日志
   -Mode ExportModels  把模型卷打包成 tar（拷到另一台机器用）；-Archive 指定路径
@@ -38,7 +40,7 @@ param(
     [string]$Mode,
     [switch]$WithUE,
     [switch]$Quick,
-    [ValidateSet('P1', 'P2', 'P3', 'P4')]
+    [ValidateSet('P1', 'P2', 'P3', 'P4', 'P5')]
     [string]$Phase = 'P1',
     [string]$Archive
 )
@@ -428,6 +430,13 @@ function Invoke-UETest {
     if ($Phase -eq 'P2') { Invoke-UETestP2 $py $exec; return }
     if ($Phase -eq 'P3') { Invoke-UETestP3 $py $exec; return }
     if ($Phase -eq 'P4') { Invoke-UETestP4 $py $exec; return }
+    if ($Phase -eq 'P5') {
+        Write-Step '在已打开的 UE 编辑器里运行 P5 Agent 工具冒烟测试（会重建 /Game/ArtFlow/Tests/Agent）'
+        $r = Invoke-Native $py @($exec, '-f', (Join-Path $RepoRoot 'scripts\ue_p5_test.py'))
+        if ($r.Code -ne 0) { Write-Bad 'P5 冒烟测试未通过（详情见 Saved/ArtFlow/p5_selftest.json）'; exit 1 }
+        Write-Ok 'P5 冒烟测试通过'
+        return
+    }
     Write-Step '在已打开的 UE 编辑器里运行 P1 规范检查回归测试（会删除并重建 /Game/ArtFlow/Tests 等测试目录）'
     $r = Invoke-Native $py @($exec, '-f', (Join-Path $RepoRoot 'scripts\ue_p1_test.py'))
     if ($r.Code -ne 0) { Write-Bad 'UE 回归测试未通过（详情见上方输出与 Saved/ArtFlow/validation_selftest.json）'; exit 1 }

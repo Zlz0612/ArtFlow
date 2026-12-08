@@ -39,6 +39,16 @@ def on_editor_startup() -> None:
     except Exception as exc:  # noqa: BLE001
         log_warning(f"菜单注册失败：{exc!r}")
 
+    # P5：把 ArtFlow 工具注册到 ToolsetRegistry，经 Unreal MCP 开放给 LLM
+    try:
+        from . import toolsets
+
+        n = toolsets.register()
+        if n:
+            log(f"Agent 工具已注册：{n} 个（5 个 Toolset）")
+    except Exception as exc:  # noqa: BLE001
+        log_warning(f"Agent 工具注册失败：{exc!r}")
+
     # 后台探测 orchestrator 是否在线，不阻塞编辑器启动；服务没开只是提示，不算错误
     def _report(result: dict) -> None:
         if result.get("ok"):
