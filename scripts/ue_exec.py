@@ -38,18 +38,26 @@ def load_remote_execution():
     return remote_execution
 
 
-def run(command: str, timeout: float) -> int:
+def run(command: str, timeout: float, project: str = "ArtFlowDemo") -> int:
     re_mod = load_remote_execution()
     remote = re_mod.RemoteExecution()
     remote.start()
     try:
+        # 同时开着别的工程的编辑器时，只连工程名匹配的那个（不再取第一个发现的节点）
+        def pick():
+            nodes = remote.remote_nodes
+            return next((n for n in nodes if not project or n.get("project_name") == project), None)
+
         deadline = time.time() + timeout
-        while not remote.remote_nodes and time.time() < deadline:
+        node = pick()
+        while node is None and time.time() < deadline:
             time.sleep(0.2)
-        if not remote.remote_nodes:
-            print("[ue_exec] 没有发现编辑器：确认 UE 已打开、工程开启了 Python Remote Execution", file=sys.stderr)
+            node = pick()
+        if node is None:
+            seen = [n.get("project_name") for n in remote.remote_nodes]
+            print(f"[ue_exec] 没有发现工程 {project} 的编辑器（发现：{seen}）：确认 UE 已打开、"
+                  "工程开启了 Python Remote Execution", file=sys.stderr)
             return 2
-        node = remote.remote_nodes[0]
         remote.open_command_connection(node["node_id"])
         # ExecuteFile 模式既能执行文件路径，也能执行多行代码字面量
         result = remote.run_command(command, unattended=True, exec_mode=re_mod.MODE_EXEC_FILE)
@@ -71,11 +79,12 @@ def main() -> int:
     g.add_argument("-c", "--code", help="要执行的 Python 代码")
     g.add_argument("-f", "--file", help="要执行的 Python 文件（在编辑器里按文件执行）")
     ap.add_argument("--timeout", type=float, default=8.0, help="发现编辑器的等待秒数")
+    ap.add_argument("--project", default="ArtFlowDemo", help="只连这个工程的编辑器；传空字符串表示取第一个")
     args = ap.parse_args()
     if args.file:
         command = str(Path(args.file).resolve()).replace("\\", "/")
-        return run(command, args.timeout)
-    return run(args.code, args.timeout)
+        return run(command, args.timeout, args.project)
+    return run(args.code, args.timeout, args.project)
 
 
 if __name__ == "__main__":

@@ -21,6 +21,9 @@ P3（图生 3D）：
 P4（特效序列帧）：
 - POST /vfx                    JSON（VfxParams）→ job：驱动帧 → 逐帧图生图 → Flipbook 图集 + 元数据
 - GET  /vfx/presets            可用预设及默认参数（UE 面板下拉框用）
+P7（基准）：
+- POST /concept_txt?internal=1  JSON（ConceptTxtParams）→ job：纯文字概念图（单张，不进批次）；
+                               internal=1 时 review='internal'，不进任何待导入队列（基准里只当出模的输入）
 P6（需求单批量出图 → 审核 → 自动入库）：
 - POST /batch/concepts         JSON（BatchRequest）→ 批次；幂等：同 batch_id / 同内容重复提交返回已有任务
 - GET  /batch                  最近的批次
@@ -62,7 +65,8 @@ from .config import Settings
 from .jobs import JobStore, now_iso
 from .runner import JobRunner
 from .timings import TimingStore
-from .workflows import VFX_PRESETS, ConceptParams, MeshParams, TextureParams, VfxParams, resolve_workflow
+from .workflows import (VFX_PRESETS, ConceptParams, ConceptTxtParams, MeshParams, TextureParams, VfxParams,
+                        resolve_workflow)
 
 log = logging.getLogger("artflow.orchestrator")
 
@@ -303,6 +307,12 @@ def create_app(settings: Settings | None = None, comfy: ComfyClient | None = Non
     @app.post("/texture", status_code=202)
     async def submit_texture(p: TextureParams) -> dict[str, Any]:
         return job_view(runner.submit("texture", p.model_dump()))
+
+    @app.post("/concept_txt", status_code=202)
+    async def submit_concept_txt(p: ConceptTxtParams, internal: bool = False) -> dict[str, Any]:
+        if p.style_ref and p.style_ref not in ("none", refs.PLACEHOLDER)                 and p.style_ref not in refs.list_refs(settings.refs_dir):
+            raise HTTPException(422, f"风格参考图 {p.style_ref} 不存在，可用：{refs.list_refs(settings.refs_dir)}")
+        return job_view(runner.submit("concept_txt", p.model_dump(), review="internal" if internal else None))
 
     @app.post("/mesh", status_code=202)
     async def submit_mesh(params: str = Form(...),

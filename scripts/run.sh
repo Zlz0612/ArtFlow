@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # ArtFlow 一键脚本（WSL bash / Linux 版，与 Run-ArtFlow.ps1 对应）。
 # 执行环境：WSL bash（需要 Docker Desktop 的 WSL 集成）或带 NVIDIA Container Toolkit 的 Linux。
-# 用法：scripts/run.sh <build|models|run|smoke|stop|logs|doctor|dify-up|dify-down|dify-clean|dify-logs>
+# 用法：scripts/run.sh <build|models|run|smoke|stop|logs|doctor|bench|report|dify-up|dify-down|dify-clean|dify-logs>
+#       scripts/run.sh bench [RUN_ID] [--tier simple] [--only s01,c02] [--resume]   （只跑服务端，不含 UE 导入）
 # 说明：UE 相关检查（-WithUE）只在 PowerShell 版里有，因为 UE 编辑器在 Windows 上。
 set -euo pipefail
 
@@ -141,6 +142,20 @@ dify_clean() {
   read -r -p "将删除 Dify 全部数据卷（账号 / 工作流 / Key），不可恢复。确认请输入 yes: " ans
   [[ "$ans" == "yes" ]] || { echo "已取消"; return; }
   dify_init_env; dify_compose down -v --remove-orphans
+}
+
+do_bench() {  # do_bench [RUN_ID] [app.bench run 的其他参数]
+  local run_id="p7_$(date +%Y%m%d_%H%M)_$(env_get ARTFLOW_MACHINE "$(hostname)")"
+  if [[ $# -gt 0 && "$1" != --* ]]; then run_id="$1"; shift; fi
+  step "基准 $run_id：逐个道具出概念图 → 出模 → Blender（UE 导入只在 PowerShell 版 -Mode Bench -WithUE 里有）"
+  compose exec -T orchestrator python -m app.bench run --run-id "$run_id" "$@" || bad "有道具重试后仍失败"
+  local dst="$REPO_ROOT/benchmarks/results/p7/$run_id" src="$EXCHANGE_DIR/bench/$run_id"
+  [[ -f "$dst/manual_fix.csv" ]] && cp "$dst/manual_fix.csv" "$src/manual_fix.csv"
+  compose exec -T orchestrator python -m app.bench export --run-id "$run_id"
+  mkdir -p "$dst"
+  for f in results.json timings.csv manual_fix.csv ue_import.json; do [[ -f "$src/$f" ]] && cp "$src/$f" "$dst/"; done
+  [[ -d "$src/thumbs" ]] && cp -r "$src/thumbs" "$dst/"
+  ok "结果已拷到 $dst"
 }
 
 MODE="${1:-}"

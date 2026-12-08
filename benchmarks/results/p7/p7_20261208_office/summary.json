@@ -1,0 +1,1004 @@
+{
+  "run_id": "p7_20261208_office",
+  "summary": {
+    "simple": {
+      "n": 7,
+      "ok": 7,
+      "first_pass": 7,
+      "retries": 0,
+      "usable_n": 0,
+      "unusable_n": 0,
+      "machine_mean_min": 1.57,
+      "machine_median_min": 1.6,
+      "machine_max_min": 1.73,
+      "fix_mean_min": null,
+      "fix_n": 0,
+      "total_mean_min": 1.57,
+      "total_complete": false,
+      "baseline_min": 180.0,
+      "baseline_measured": false,
+      "baseline_n": 0,
+      "saving": 0.9913
+    },
+    "medium": {
+      "n": 7,
+      "ok": 7,
+      "first_pass": 7,
+      "retries": 0,
+      "usable_n": 0,
+      "unusable_n": 0,
+      "machine_mean_min": 1.41,
+      "machine_median_min": 1.38,
+      "machine_max_min": 1.57,
+      "fix_mean_min": null,
+      "fix_n": 0,
+      "total_mean_min": 1.41,
+      "total_complete": false,
+      "baseline_min": 180.0,
+      "baseline_measured": false,
+      "baseline_n": 0,
+      "saving": 0.9922
+    },
+    "complex": {
+      "n": 6,
+      "ok": 5,
+      "first_pass": 4,
+      "retries": 3,
+      "usable_n": 0,
+      "unusable_n": 0,
+      "machine_mean_min": 1.88,
+      "machine_median_min": 1.7,
+      "machine_max_min": 2.59,
+      "fix_mean_min": null,
+      "fix_n": 0,
+      "total_mean_min": 1.88,
+      "total_complete": false,
+      "baseline_min": 180.0,
+      "baseline_measured": false,
+      "baseline_n": 0,
+      "saving": 0.9896
+    },
+    "all": {
+      "n": 20,
+      "ok": 19,
+      "first_pass": 18,
+      "retries": 3,
+      "usable_n": 0,
+      "unusable_n": 0,
+      "machine_mean_min": 1.59,
+      "machine_median_min": 1.49,
+      "machine_max_min": 2.59,
+      "fix_mean_min": null,
+      "fix_n": 0,
+      "total_mean_min": 1.59,
+      "total_complete": false,
+      "baseline_min": 180.0,
+      "baseline_measured": false,
+      "baseline_n": 0,
+      "saving": 0.9912
+    }
+  },
+  "props": [
+    {
+      "id": "c01",
+      "tier": "complex",
+      "asset": "SlatChair",
+      "anchor": "p3",
+      "ok": false,
+      "first_pass": false,
+      "retries": 2,
+      "groups_s": {
+        "concept": 95.23,
+        "load": 69.46,
+        "mesh": 22.38,
+        "blender": 61.18,
+        "other": 2.79
+      },
+      "server_s": 251.0,
+      "ue_s": 0.0,
+      "machine_s": 251.0,
+      "cold": false,
+      "load_s": 23.4,
+      "iou": 0.389,
+      "lod_tris": [
+        5000,
+        2500,
+        1250
+      ],
+      "collision": null,
+      "size_cm": null,
+      "p1": null,
+      "ue_ok": false,
+      "manual_fix_min": null,
+      "usable": "",
+      "fixed_what": "",
+      "order": 0
+    },
+    {
+      "id": "c02",
+      "tier": "complex",
+      "asset": "CartWheel",
+      "anchor": null,
+      "ok": true,
+      "first_pass": true,
+      "retries": 0,
+      "groups_s": {
+        "concept": 31.36,
+        "load": 22.05,
+        "mesh": 10.57,
+        "blender": 60.85,
+        "other": 2.87
+      },
+      "server_s": 125.9,
+      "ue_s": 1.77,
+      "machine_s": 127.7,
+      "cold": false,
+      "load_s": 22.1,
+      "iou": 0.716,
+      "lod_tris": [
+        6000,
+        3000,
+        1500
+      ],
+      "collision": {
+        "convex": 8,
+        "simple": 0
+      },
+      "size_cm": [
+        93.0,
+        29.5,
+        100.0
+      ],
+      "p1": {
+        "error": 0,
+        "warning": 0,
+        "info": 0
+      },
+      "ue_ok": true,
+      "manual_fix_min": null,
+      "usable": "",
+      "fixed_what": "",
+      "order": 1
+    },
+    {
+      "id": "c03",
+      "tier": "complex",
+      "asset": "Bookshelf",
+      "anchor": null,
+      "ok": true,
+      "first_pass": true,
+      "retries": 0,
+      "groups_s": {
+        "concept": 30.36,
+        "load": 22.35,
+        "mesh": 12.31,
+        "blender": 34.59,
+        "other": 2.29
+      },
+      "server_s": 100.6,
+      "ue_s": 1.27,
+      "machine_s": 101.9,
+      "cold": false,
+      "load_s": 22.4,
+      "iou": 0.891,
+      "lod_tris": [
+        6000,
+        3000,
+        1500
+      ],
+      "collision": {
+        "convex": 8,
+        "simple": 0
+      },
+      "size_cm": [
+        101.5,
+        39.7,
+        180.0
+      ],
+      "p1": {
+        "error": 0,
+        "warning": 0,
+        "info": 0
+      },
+      "ue_ok": true,
+      "manual_fix_min": null,
+      "usable": "",
+      "fixed_what": "",
+      "order": 2
+    },
+    {
+      "id": "c04",
+      "tier": "complex",
+      "asset": "WeaponRack",
+      "anchor": null,
+      "ok": true,
+      "first_pass": true,
+      "retries": 0,
+      "groups_s": {
+        "concept": 31.43,
+        "load": 22.56,
+        "mesh": 12.08,
+        "blender": 28.54,
+        "other": 2.68
+      },
+      "server_s": 95.7,
+      "ue_s": 1.57,
+      "machine_s": 97.3,
+      "cold": false,
+      "load_s": 22.6,
+      "iou": 0.677,
+      "lod_tris": [
+        7998,
+        3998,
+        1998
+      ],
+      "collision": {
+        "convex": 8,
+        "simple": 0
+      },
+      "size_cm": [
+        139.1,
+        69.8,
+        160.1
+      ],
+      "p1": {
+        "error": 0,
+        "warning": 0,
+        "info": 0
+      },
+      "ue_ok": true,
+      "manual_fix_min": null,
+      "usable": "",
+      "fixed_what": "",
+      "order": 3
+    },
+    {
+      "id": "c05",
+      "tier": "complex",
+      "asset": "Signpost",
+      "anchor": null,
+      "ok": true,
+      "first_pass": true,
+      "retries": 0,
+      "groups_s": {
+        "concept": 30.36,
+        "load": 22.14,
+        "mesh": 6.42,
+        "blender": 20.45,
+        "other": 2.88
+      },
+      "server_s": 80.5,
+      "ue_s": 1.78,
+      "machine_s": 82.2,
+      "cold": false,
+      "load_s": 22.1,
+      "iou": 0.63,
+      "lod_tris": [
+        5000,
+        2500,
+        1250
+      ],
+      "collision": {
+        "convex": 8,
+        "simple": 0
+      },
+      "size_cm": [
+        194.2,
+        101.1,
+        200.0
+      ],
+      "p1": {
+        "error": 0,
+        "warning": 0,
+        "info": 0
+      },
+      "ue_ok": true,
+      "manual_fix_min": null,
+      "usable": "",
+      "fixed_what": "",
+      "order": 4
+    },
+    {
+      "id": "c06",
+      "tier": "complex",
+      "asset": "StreetLamp",
+      "anchor": null,
+      "ok": true,
+      "first_pass": false,
+      "retries": 1,
+      "groups_s": {
+        "concept": 59.92,
+        "load": 45.46,
+        "mesh": 13.58,
+        "blender": 32.63,
+        "other": 3.98
+      },
+      "server_s": 153.6,
+      "ue_s": 1.93,
+      "machine_s": 155.6,
+      "cold": false,
+      "load_s": 22.8,
+      "iou": 0.47,
+      "lod_tris": [
+        6000,
+        3000,
+        1500
+      ],
+      "collision": {
+        "convex": 8,
+        "simple": 0
+      },
+      "size_cm": [
+        217.5,
+        71.5,
+        250.0
+      ],
+      "p1": {
+        "error": 0,
+        "warning": 0,
+        "info": 0
+      },
+      "ue_ok": true,
+      "manual_fix_min": null,
+      "usable": "",
+      "fixed_what": "",
+      "order": 5
+    },
+    {
+      "id": "m01",
+      "tier": "medium",
+      "asset": "TreeStump",
+      "anchor": "p3",
+      "ok": true,
+      "first_pass": true,
+      "retries": 0,
+      "groups_s": {
+        "concept": 31.38,
+        "load": 22.68,
+        "mesh": 16.06,
+        "blender": 14.35,
+        "other": 3.07
+      },
+      "server_s": 85.6,
+      "ue_s": 1.94,
+      "machine_s": 87.5,
+      "cold": false,
+      "load_s": 22.7,
+      "iou": 0.81,
+      "lod_tris": [
+        5000,
+        2500,
+        1250
+      ],
+      "collision": {
+        "convex": 1,
+        "simple": 0
+      },
+      "size_cm": [
+        80.9,
+        80.3,
+        69.9
+      ],
+      "p1": {
+        "error": 0,
+        "warning": 0,
+        "info": 0
+      },
+      "ue_ok": true,
+      "manual_fix_min": null,
+      "usable": "",
+      "fixed_what": "",
+      "order": 6
+    },
+    {
+      "id": "m02",
+      "tier": "medium",
+      "asset": "TreasureChest",
+      "anchor": null,
+      "ok": true,
+      "first_pass": true,
+      "retries": 0,
+      "groups_s": {
+        "concept": 32.43,
+        "load": 22.1,
+        "mesh": 20.61,
+        "blender": 16.32,
+        "other": 3.0
+      },
+      "server_s": 92.6,
+      "ue_s": 1.91,
+      "machine_s": 94.5,
+      "cold": false,
+      "load_s": 22.1,
+      "iou": 0.75,
+      "lod_tris": [
+        5000,
+        2500,
+        1250
+      ],
+      "collision": {
+        "convex": 1,
+        "simple": 0
+      },
+      "size_cm": [
+        38.8,
+        56.9,
+        60.0
+      ],
+      "p1": {
+        "error": 0,
+        "warning": 0,
+        "info": 0
+      },
+      "ue_ok": true,
+      "manual_fix_min": null,
+      "usable": "",
+      "fixed_what": "",
+      "order": 7
+    },
+    {
+      "id": "m03",
+      "tier": "medium",
+      "asset": "OilLantern",
+      "anchor": null,
+      "ok": true,
+      "first_pass": true,
+      "retries": 0,
+      "groups_s": {
+        "concept": 31.42,
+        "load": 22.35,
+        "mesh": 10.23,
+        "blender": 14.24,
+        "other": 2.88
+      },
+      "server_s": 79.5,
+      "ue_s": 1.66,
+      "machine_s": 81.1,
+      "cold": false,
+      "load_s": 22.4,
+      "iou": 0.875,
+      "lod_tris": [
+        3000,
+        1500,
+        750
+      ],
+      "collision": {
+        "convex": 1,
+        "simple": 0
+      },
+      "size_cm": [
+        21.4,
+        20.1,
+        40.0
+      ],
+      "p1": {
+        "error": 0,
+        "warning": 0,
+        "info": 0
+      },
+      "ue_ok": true,
+      "manual_fix_min": null,
+      "usable": "",
+      "fixed_what": "",
+      "order": 8
+    },
+    {
+      "id": "m04",
+      "tier": "medium",
+      "asset": "MossyBoulder",
+      "anchor": null,
+      "ok": true,
+      "first_pass": true,
+      "retries": 0,
+      "groups_s": {
+        "concept": 30.41,
+        "load": 23.07,
+        "mesh": 15.82,
+        "blender": 14.27,
+        "other": 2.7
+      },
+      "server_s": 84.5,
+      "ue_s": 1.76,
+      "machine_s": 86.3,
+      "cold": false,
+      "load_s": 23.1,
+      "iou": 0.924,
+      "lod_tris": [
+        5000,
+        2500,
+        1250
+      ],
+      "collision": {
+        "convex": 1,
+        "simple": 0
+      },
+      "size_cm": [
+        111.1,
+        112.0,
+        100.1
+      ],
+      "p1": {
+        "error": 0,
+        "warning": 0,
+        "info": 0
+      },
+      "ue_ok": true,
+      "manual_fix_min": null,
+      "usable": "",
+      "fixed_what": "",
+      "order": 9
+    },
+    {
+      "id": "m05",
+      "tier": "medium",
+      "asset": "Cauldron",
+      "anchor": null,
+      "ok": true,
+      "first_pass": true,
+      "retries": 0,
+      "groups_s": {
+        "concept": 30.39,
+        "load": 22.66,
+        "mesh": 12.22,
+        "blender": 14.31,
+        "other": 2.82
+      },
+      "server_s": 80.7,
+      "ue_s": 1.75,
+      "machine_s": 82.4,
+      "cold": false,
+      "load_s": 22.7,
+      "iou": 0.826,
+      "lod_tris": [
+        5000,
+        2500,
+        1250
+      ],
+      "collision": {
+        "convex": 1,
+        "simple": 0
+      },
+      "size_cm": [
+        55.3,
+        45.0,
+        60.0
+      ],
+      "p1": {
+        "error": 0,
+        "warning": 0,
+        "info": 0
+      },
+      "ue_ok": true,
+      "manual_fix_min": null,
+      "usable": "",
+      "fixed_what": "",
+      "order": 10
+    },
+    {
+      "id": "m06",
+      "tier": "medium",
+      "asset": "TavernStool",
+      "anchor": null,
+      "ok": true,
+      "first_pass": true,
+      "retries": 0,
+      "groups_s": {
+        "concept": 27.59,
+        "load": 21.85,
+        "mesh": 10.74,
+        "blender": 14.22,
+        "other": 2.6
+      },
+      "server_s": 75.4,
+      "ue_s": 1.6,
+      "machine_s": 77.0,
+      "cold": false,
+      "load_s": 21.9,
+      "iou": 0.507,
+      "lod_tris": [
+        3000,
+        1500,
+        750
+      ],
+      "collision": {
+        "convex": 1,
+        "simple": 0
+      },
+      "size_cm": [
+        33.4,
+        32.9,
+        50.0
+      ],
+      "p1": {
+        "error": 0,
+        "warning": 0,
+        "info": 0
+      },
+      "ue_ok": true,
+      "manual_fix_min": null,
+      "usable": "",
+      "fixed_what": "",
+      "order": 11
+    },
+    {
+      "id": "m07",
+      "tier": "medium",
+      "asset": "WaterTrough",
+      "anchor": null,
+      "ok": true,
+      "first_pass": true,
+      "retries": 0,
+      "groups_s": {
+        "concept": 30.69,
+        "load": 22.89,
+        "mesh": 11.75,
+        "blender": 14.36,
+        "other": 2.8
+      },
+      "server_s": 80.8,
+      "ue_s": 1.73,
+      "machine_s": 82.5,
+      "cold": false,
+      "load_s": 22.9,
+      "iou": 0.69,
+      "lod_tris": [
+        5000,
+        2500,
+        1250
+      ],
+      "collision": {
+        "convex": 1,
+        "simple": 0
+      },
+      "size_cm": [
+        82.4,
+        30.5,
+        50.0
+      ],
+      "p1": {
+        "error": 0,
+        "warning": 0,
+        "info": 0
+      },
+      "ue_ok": true,
+      "manual_fix_min": null,
+      "usable": "",
+      "fixed_what": "",
+      "order": 12
+    },
+    {
+      "id": "s01",
+      "tier": "simple",
+      "asset": "AmmoCrate",
+      "anchor": "p3",
+      "ok": true,
+      "first_pass": true,
+      "retries": 0,
+      "groups_s": {
+        "concept": 38.47,
+        "load": 28.17,
+        "mesh": 16.72,
+        "blender": 14.32,
+        "other": 2.95
+      },
+      "server_s": 98.9,
+      "ue_s": 1.75,
+      "machine_s": 100.6,
+      "cold": false,
+      "load_s": 28.2,
+      "iou": 0.773,
+      "lod_tris": [
+        2500,
+        1250,
+        624
+      ],
+      "collision": {
+        "convex": 1,
+        "simple": 0
+      },
+      "size_cm": [
+        55.1,
+        79.9,
+        59.9
+      ],
+      "p1": {
+        "error": 0,
+        "warning": 0,
+        "info": 0
+      },
+      "ue_ok": true,
+      "manual_fix_min": null,
+      "usable": "",
+      "fixed_what": "",
+      "order": 13
+    },
+    {
+      "id": "s02",
+      "tier": "simple",
+      "asset": "WoodenBarrel",
+      "anchor": null,
+      "ok": true,
+      "first_pass": true,
+      "retries": 0,
+      "groups_s": {
+        "concept": 33.6,
+        "load": 27.98,
+        "mesh": 16.93,
+        "blender": 18.36,
+        "other": 2.92
+      },
+      "server_s": 98.3,
+      "ue_s": 1.45,
+      "machine_s": 99.8,
+      "cold": false,
+      "load_s": 28.0,
+      "iou": 0.922,
+      "lod_tris": [
+        2500,
+        1250,
+        624
+      ],
+      "collision": {
+        "convex": 1,
+        "simple": 0
+      },
+      "size_cm": [
+        67.9,
+        67.0,
+        90.0
+      ],
+      "p1": {
+        "error": 0,
+        "warning": 0,
+        "info": 0
+      },
+      "ue_ok": true,
+      "manual_fix_min": null,
+      "usable": "",
+      "fixed_what": "",
+      "order": 14
+    },
+    {
+      "id": "s03",
+      "tier": "simple",
+      "asset": "ClayJar",
+      "anchor": null,
+      "ok": true,
+      "first_pass": true,
+      "retries": 0,
+      "groups_s": {
+        "concept": 39.65,
+        "load": 27.49,
+        "mesh": 15.44,
+        "blender": 18.34,
+        "other": 2.92
+      },
+      "server_s": 102.2,
+      "ue_s": 1.69,
+      "machine_s": 103.8,
+      "cold": false,
+      "load_s": 27.5,
+      "iou": 0.921,
+      "lod_tris": [
+        2500,
+        1250,
+        624
+      ],
+      "collision": {
+        "convex": 1,
+        "simple": 0
+      },
+      "size_cm": [
+        43.4,
+        43.5,
+        50.0
+      ],
+      "p1": {
+        "error": 0,
+        "warning": 0,
+        "info": 0
+      },
+      "ue_ok": true,
+      "manual_fix_min": null,
+      "usable": "",
+      "fixed_what": "",
+      "order": 15
+    },
+    {
+      "id": "s04",
+      "tier": "simple",
+      "asset": "GrainSack",
+      "anchor": null,
+      "ok": true,
+      "first_pass": true,
+      "retries": 0,
+      "groups_s": {
+        "concept": 37.83,
+        "load": 25.98,
+        "mesh": 14.95,
+        "blender": 14.34,
+        "other": 3.06
+      },
+      "server_s": 94.5,
+      "ue_s": 1.66,
+      "machine_s": 96.2,
+      "cold": false,
+      "load_s": 26.0,
+      "iou": 0.846,
+      "lod_tris": [
+        2500,
+        1250,
+        624
+      ],
+      "collision": {
+        "convex": 1,
+        "simple": 0
+      },
+      "size_cm": [
+        60.9,
+        38.7,
+        60.1
+      ],
+      "p1": {
+        "error": 0,
+        "warning": 0,
+        "info": 0
+      },
+      "ue_ok": true,
+      "manual_fix_min": null,
+      "usable": "",
+      "fixed_what": "",
+      "order": 16
+    },
+    {
+      "id": "s05",
+      "tier": "simple",
+      "asset": "StoneBlock",
+      "anchor": null,
+      "ok": true,
+      "first_pass": true,
+      "retries": 0,
+      "groups_s": {
+        "concept": 33.58,
+        "load": 23.88,
+        "mesh": 12.86,
+        "blender": 16.33,
+        "other": 2.53
+      },
+      "server_s": 87.5,
+      "ue_s": 1.7,
+      "machine_s": 89.2,
+      "cold": false,
+      "load_s": 23.9,
+      "iou": 0.776,
+      "lod_tris": [
+        2500,
+        1250,
+        624
+      ],
+      "collision": {
+        "convex": 1,
+        "simple": 0
+      },
+      "size_cm": [
+        72.7,
+        84.0,
+        50.0
+      ],
+      "p1": {
+        "error": 0,
+        "warning": 0,
+        "info": 0
+      },
+      "ue_ok": true,
+      "manual_fix_min": null,
+      "usable": "",
+      "fixed_what": "",
+      "order": 17
+    },
+    {
+      "id": "s06",
+      "tier": "simple",
+      "asset": "Anvil",
+      "anchor": null,
+      "ok": true,
+      "first_pass": true,
+      "retries": 0,
+      "groups_s": {
+        "concept": 32.62,
+        "load": 23.81,
+        "mesh": 11.67,
+        "blender": 14.25,
+        "other": 2.85
+      },
+      "server_s": 83.3,
+      "ue_s": 1.85,
+      "machine_s": 85.2,
+      "cold": false,
+      "load_s": 23.8,
+      "iou": 0.537,
+      "lod_tris": [
+        2500,
+        1250,
+        624
+      ],
+      "collision": {
+        "convex": 1,
+        "simple": 0
+      },
+      "size_cm": [
+        42.2,
+        24.4,
+        45.0
+      ],
+      "p1": {
+        "error": 0,
+        "warning": 0,
+        "info": 0
+      },
+      "ue_ok": true,
+      "manual_fix_min": null,
+      "usable": "",
+      "fixed_what": "",
+      "order": 18
+    },
+    {
+      "id": "s07",
+      "tier": "simple",
+      "asset": "Milestone",
+      "anchor": null,
+      "ok": true,
+      "first_pass": true,
+      "retries": 0,
+      "groups_s": {
+        "concept": 33.39,
+        "load": 23.06,
+        "mesh": 9.59,
+        "blender": 14.28,
+        "other": 2.6
+      },
+      "server_s": 81.3,
+      "ue_s": 1.65,
+      "machine_s": 82.9,
+      "cold": false,
+      "load_s": 23.1,
+      "iou": 0.834,
+      "lod_tris": [
+        2500,
+        1250,
+        624
+      ],
+      "collision": {
+        "convex": 1,
+        "simple": 0
+      },
+      "size_cm": [
+        49.4,
+        37.7,
+        80.0
+      ],
+      "p1": {
+        "error": 0,
+        "warning": 0,
+        "info": 0
+      },
+      "ue_ok": true,
+      "manual_fix_min": null,
+      "usable": "",
+      "fixed_what": "",
+      "order": 19
+    }
+  ],
+  "baseline": {
+    "measured": false,
+    "props": {},
+    "estimate": {
+      "source": "简历草稿中的目标值「约 3 小时」，未经测量",
+      "minutes": {
+        "simple": 180,
+        "medium": 180,
+        "complex": 180
+      }
+    }
+  }
+}

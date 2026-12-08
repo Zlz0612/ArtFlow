@@ -1,0 +1,129 @@
+{
+  "run_id": "p7_smoke_s01",
+  "set": "props_20.yaml",
+  "started_at": "2026-12-08T13:34:40.321447+00:00",
+  "machine": "office",
+  "profile": "low",
+  "gpu": {
+    "name": "NVIDIA GeForce RTX 2080 SUPER",
+    "vram_mb": 8192
+  },
+  "orchestrator": "0.7.0",
+  "meshgen": {
+    "backend": "hunyuan3d-2mini:hunyuan3d-dit-v2-mini-turbo",
+    "offload": "module",
+    "url": "http://meshgen:8190"
+  },
+  "retry": {
+    "max_retries": 2,
+    "min_iou": 0.4
+  },
+  "baseline_estimate": {
+    "source": "简历草稿中的目标值「约 3 小时」，未经测量",
+    "minutes": {
+      "simple": 180,
+      "medium": 180,
+      "complex": 180
+    }
+  },
+  "props": [
+    {
+      "id": "s01",
+      "tier": "simple",
+      "asset": "AmmoCrate",
+      "anchor": "p3",
+      "params": {
+        "target_height_m": 0.6,
+        "target_tris": 2500,
+        "collision": "box"
+      },
+      "ok": true,
+      "retries": 0,
+      "first_pass": true,
+      "concept_job": "concept_txt_20261208_133440_4c2fba",
+      "mesh_job": "mesh_20261208_133520_1373ff",
+      "seed": 7,
+      "quality": {
+        "iou": 0.773,
+        "tris": 2500,
+        "bbox_m": [
+          0.5508,
+          0.7994,
+          0.5987
+        ],
+        "uv_coverage": 0.4111,
+        "uv_overlap": 0.0001,
+        "lod_tris": [
+          2500,
+          1250,
+          624
+        ],
+        "warnings": []
+      },
+      "server_steps_s": {
+        "preflight": 0.248,
+        "comfyui_generate": 38.599,
+        "download_outputs": 0.029,
+        "write_exchange": 0.071,
+        "meshgen_generate": 61.089,
+        "meshgen_download": 0.102,
+        "blender_process": 14.259,
+        "texture_pack": 0.713
+      },
+      "server_s": 115.11,
+      "wall_s": 118.4,
+      "attempts": [
+        {
+          "seed": 7,
+          "concept_job": "concept_txt_20261208_133440_4c2fba",
+          "concept_status": "done",
+          "concept_steps": {
+            "queue_wait": 0.01,
+            "preflight": 0.178,
+            "comfyui_generate": 38.599,
+            "download_outputs": 0.029,
+            "write_exchange": 0.017
+          },
+          "mesh_job": "mesh_20261208_133520_1373ff",
+          "mesh_status": "done",
+          "mesh_steps": {
+            "queue_wait": 0.007,
+            "preflight": 0.07,
+            "meshgen_generate": 61.089,
+            "meshgen_download": 0.102,
+            "blender_process": 14.259,
+            "texture_pack": 0.713,
+            "write_exchange": 0.054
+          },
+          "meshgen_note": "hunyuan3d-2mini:hunyuan3d-dit-v2-mini-turbo faces=200000 bg=rembg:2.03s load=43.26s gen=5.76s post=9.84s export=0.03s offload=module peak_alloc=2452MB peak_reserved=2590MB device_used_after=2892MB",
+          "ok": true,
+          "reason": "",
+          "quality": {
+            "iou": 0.773,
+            "tris": 2500,
+            "bbox_m": [
+              0.5508,
+              0.7994,
+              0.5987
+            ],
+            "uv_coverage": 0.4111,
+            "uv_overlap": 0.0001,
+            "lod_tris": [
+              2500,
+              1250,
+              624
+            ],
+            "warnings": []
+          },
+          "wall_s": 118.4
+        }
+      ],
+      "ue": {
+        "steps_s": {},
+        "imported_at": null,
+        "assets": []
+      }
+    }
+  ],
+  "ended_at": "2026-12-08T13:36:38.815413+00:00"
+}

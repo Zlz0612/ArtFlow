@@ -1,0 +1,2869 @@
+{
+  "run_id": "p7_20261208_office",
+  "set": "props_20.yaml",
+  "started_at": "2026-12-08T13:36:50.692288+00:00",
+  "machine": "office",
+  "profile": "low",
+  "gpu": {
+    "name": "NVIDIA GeForce RTX 2080 SUPER",
+    "vram_mb": 8192
+  },
+  "orchestrator": "0.7.0",
+  "meshgen": {
+    "backend": "hunyuan3d-2mini:hunyuan3d-dit-v2-mini-turbo",
+    "offload": "module",
+    "url": "http://meshgen:8190"
+  },
+  "retry": {
+    "max_retries": 2,
+    "min_iou": 0.4
+  },
+  "baseline_estimate": {
+    "source": "简历草稿中的目标值「约 3 小时」，未经测量",
+    "minutes": {
+      "simple": 180,
+      "medium": 180,
+      "complex": 180
+    }
+  },
+  "props": [
+    {
+      "id": "c01",
+      "tier": "complex",
+      "asset": "SlatChair",
+      "anchor": "p3",
+      "params": {
+        "target_height_m": 1.0,
+        "target_tris": 5000,
+        "collision": "decomp",
+        "max_hulls": 8
+      },
+      "ok": false,
+      "retries": 2,
+      "first_pass": false,
+      "concept_job": "concept_txt_20261208_140033_754730",
+      "mesh_job": "mesh_20261208_140105_2b2bcf",
+      "seed": 2007,
+      "quality": {
+        "iou": 0.389,
+        "tris": 5000,
+        "bbox_m": [
+          0.5742,
+          0.5386,
+          1.0001
+        ],
+        "uv_coverage": 0.5146,
+        "uv_overlap": 0.0001,
+        "lod_tris": [
+          5000,
+          2500,
+          1250
+        ],
+        "warnings": [
+          "模型剪影与概念图对不上（IoU=0.39），投影颜色可能错位"
+        ]
+      },
+      "server_steps_s": {
+        "preflight": 0.773,
+        "comfyui_generate": 95.235,
+        "download_outputs": 0.08,
+        "write_exchange": 0.198,
+        "meshgen_generate": 91.84,
+        "meshgen_download": 0.232,
+        "blender_process": 61.18,
+        "texture_pack": 1.506
+      },
+      "server_s": 251.04,
+      "wall_s": 253.9,
+      "attempts": [
+        {
+          "seed": 7,
+          "concept_job": "concept_txt_20261208_135744_76fe97",
+          "concept_status": "done",
+          "concept_steps": {
+            "queue_wait": 0.005,
+            "preflight": 0.189,
+            "comfyui_generate": 31.36,
+            "download_outputs": 0.026,
+            "write_exchange": 0.014
+          },
+          "mesh_job": "mesh_20261208_135816_172f92",
+          "mesh_status": "done",
+          "mesh_steps": {
+            "queue_wait": 0.004,
+            "preflight": 0.069,
+            "meshgen_generate": 30.722,
+            "meshgen_download": 0.075,
+            "blender_process": 20.328,
+            "texture_pack": 0.449,
+            "write_exchange": 0.049
+          },
+          "meshgen_note": "hunyuan3d-2mini:hunyuan3d-dit-v2-mini-turbo faces=200000 bg=rembg:0.55s load=23.4s gen=4.76s post=1.3s export=0.03s offload=module peak_alloc=2452MB peak_reserved=2590MB device_used_after=2852MB",
+          "ok": false,
+          "reason": "投影 IoU 0.39 < 0.4",
+          "quality": {
+            "iou": 0.394,
+            "tris": 5000,
+            "bbox_m": [
+              0.5329,
+              0.5584,
+              1.0004
+            ],
+            "uv_coverage": 0.3037,
+            "uv_overlap": 0.0,
+            "lod_tris": [
+              5000,
+              2500,
+              1250
+            ],
+            "warnings": [
+              "模型剪影与概念图对不上（IoU=0.39），投影颜色可能错位"
+            ]
+          },
+          "wall_s": 83.9
+        },
+        {
+          "seed": 1007,
+          "concept_job": "concept_txt_20261208_135908_ecffce",
+          "concept_status": "done",
+          "concept_steps": {
+            "queue_wait": 0.046,
+            "preflight": 0.169,
+            "comfyui_generate": 32.475,
+            "download_outputs": 0.027,
+            "write_exchange": 0.016
+          },
+          "mesh_job": "mesh_20261208_135942_aabd77",
+          "mesh_status": "done",
+          "mesh_steps": {
+            "queue_wait": 0.009,
+            "preflight": 0.075,
+            "meshgen_generate": 30.549,
+            "meshgen_download": 0.069,
+            "blender_process": 18.336,
+            "texture_pack": 0.409,
+            "write_exchange": 0.051
+          },
+          "meshgen_note": "hunyuan3d-2mini:hunyuan3d-dit-v2-mini-turbo faces=198018 bg=rembg:0.61s load=23.22s gen=4.65s post=0.44s export=0.03s offload=module peak_alloc=2452MB peak_reserved=2590MB device_used_after=2852MB",
+          "ok": false,
+          "reason": "投影 IoU 0.39 < 0.4",
+          "quality": {
+            "iou": 0.392,
+            "tris": 5000,
+            "bbox_m": [
+              0.5487,
+              0.5651,
+              1.0007
+            ],
+            "uv_coverage": 0.287,
+            "uv_overlap": 0.0,
+            "lod_tris": [
+              5000,
+              2500,
+              1250
+            ],
+            "warnings": [
+              "模型剪影与概念图对不上（IoU=0.39），投影颜色可能错位"
+            ]
+          },
+          "wall_s": 83.8
+        },
+        {
+          "seed": 2007,
+          "concept_job": "concept_txt_20261208_140033_754730",
+          "concept_status": "done",
+          "concept_steps": {
+            "queue_wait": 0.006,
+            "preflight": 0.178,
+            "comfyui_generate": 31.4,
+            "download_outputs": 0.027,
+            "write_exchange": 0.015
+          },
+          "mesh_job": "mesh_20261208_140105_2b2bcf",
+          "mesh_status": "done",
+          "mesh_steps": {
+            "queue_wait": 0.006,
+            "preflight": 0.093,
+            "meshgen_generate": 30.569,
+            "meshgen_download": 0.088,
+            "blender_process": 22.516,
+            "texture_pack": 0.648,
+            "write_exchange": 0.053
+          },
+          "meshgen_note": "hunyuan3d-2mini:hunyuan3d-dit-v2-mini-turbo faces=200000 bg=rembg:0.61s load=22.84s gen=4.76s post=1.3s export=0.03s offload=module peak_alloc=2452MB peak_reserved=2590MB device_used_after=2852MB",
+          "ok": false,
+          "reason": "投影 IoU 0.39 < 0.4",
+          "quality": {
+            "iou": 0.389,
+            "tris": 5000,
+            "bbox_m": [
+              0.5742,
+              0.5386,
+              1.0001
+            ],
+            "uv_coverage": 0.5146,
+            "uv_overlap": 0.0001,
+            "lod_tris": [
+              5000,
+              2500,
+              1250
+            ],
+            "warnings": [
+              "模型剪影与概念图对不上（IoU=0.39），投影颜色可能错位"
+            ]
+          },
+          "wall_s": 86.2
+        }
+      ],
+      "reconstructed": "续跑 bug 丢失后，从 orchestrator 中的 6 个任务重建（wall_s 取概念图任务创建 → 出模任务结束）",
+      "ue": {
+        "steps_s": {},
+        "imported_at": null,
+        "assets": []
+      }
+    },
+    {
+      "id": "c02",
+      "tier": "complex",
+      "asset": "CartWheel",
+      "anchor": null,
+      "params": {
+        "target_height_m": 1.0,
+        "target_tris": 6000,
+        "collision": "decomp",
+        "max_hulls": 8
+      },
+      "ok": true,
+      "retries": 0,
+      "first_pass": true,
+      "concept_job": "concept_txt_20261208_141722_1596ca",
+      "mesh_job": "mesh_20261208_141754_40c6e0",
+      "seed": 7,
+      "quality": {
+        "iou": 0.716,
+        "tris": 6000,
+        "bbox_m": [
+          0.9298,
+          0.2952,
+          1.0004
+        ],
+        "uv_coverage": 0.346,
+        "uv_overlap": 0.0001,
+        "lod_tris": [
+          6000,
+          3000,
+          1500
+        ],
+        "warnings": []
+      },
+      "server_steps_s": {
+        "preflight": 0.237,
+        "comfyui_generate": 31.364,
+        "download_outputs": 0.029,
+        "write_exchange": 0.073,
+        "meshgen_generate": 32.624,
+        "meshgen_download": 0.082,
+        "blender_process": 60.846,
+        "texture_pack": 0.676
+      },
+      "server_s": 125.93,
+      "wall_s": 128.4,
+      "attempts": [
+        {
+          "seed": 7,
+          "concept_job": "concept_txt_20261208_141722_1596ca",
+          "concept_status": "done",
+          "concept_steps": {
+            "queue_wait": 0.006,
+            "preflight": 0.166,
+            "comfyui_generate": 31.364,
+            "download_outputs": 0.029,
+            "write_exchange": 0.017
+          },
+          "mesh_job": "mesh_20261208_141754_40c6e0",
+          "mesh_status": "done",
+          "mesh_steps": {
+            "queue_wait": 0.005,
+            "preflight": 0.071,
+            "meshgen_generate": 32.624,
+            "meshgen_download": 0.082,
+            "blender_process": 60.846,
+            "texture_pack": 0.676,
+            "write_exchange": 0.056
+          },
+          "meshgen_note": "hunyuan3d-2mini:hunyuan3d-dit-v2-mini-turbo faces=200000 bg=rembg:0.71s load=22.05s gen=4.82s post=2.96s export=0.03s offload=module peak_alloc=2452MB peak_reserved=2590MB device_used_after=2852MB",
+          "ok": true,
+          "reason": "",
+          "quality": {
+            "iou": 0.716,
+            "tris": 6000,
+            "bbox_m": [
+              0.9298,
+              0.2952,
+              1.0004
+            ],
+            "uv_coverage": 0.346,
+            "uv_overlap": 0.0001,
+            "lod_tris": [
+              6000,
+              3000,
+              1500
+            ],
+            "warnings": []
+          },
+          "wall_s": 128.4
+        }
+      ],
+      "ue": {
+        "steps_s": {
+          "ue_fetch": 0.333,
+          "ue_import": 1.435
+        },
+        "imported_at": "2026-12-08T14:22:53.172+00:00",
+        "assets": [
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_141754_40c6e0/SM_CartWheel",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_141754_40c6e0/MI_CartWheel",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_141754_40c6e0/T_CartWheel_D",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_141754_40c6e0/T_CartWheel_N",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_141754_40c6e0/T_CartWheel_ORM"
+        ],
+        "mesh": "/Game/ArtFlow/Generated/20261208/mesh_20261208_141754_40c6e0/SM_CartWheel"
+      }
+    },
+    {
+      "id": "c03",
+      "tier": "complex",
+      "asset": "Bookshelf",
+      "anchor": null,
+      "params": {
+        "target_height_m": 1.8,
+        "target_tris": 6000,
+        "collision": "decomp",
+        "max_hulls": 8
+      },
+      "ok": true,
+      "retries": 0,
+      "first_pass": true,
+      "concept_job": "concept_txt_20261208_141931_113bc8",
+      "mesh_job": "mesh_20261208_142003_709dcd",
+      "seed": 7,
+      "quality": {
+        "iou": 0.891,
+        "tris": 6000,
+        "bbox_m": [
+          1.0148,
+          0.3974,
+          1.7999
+        ],
+        "uv_coverage": 0.64,
+        "uv_overlap": 0.0,
+        "lod_tris": [
+          6000,
+          3000,
+          1500
+        ],
+        "warnings": []
+      },
+      "server_steps_s": {
+        "preflight": 0.231,
+        "comfyui_generate": 30.361,
+        "download_outputs": 0.026,
+        "write_exchange": 0.069,
+        "meshgen_generate": 34.66,
+        "meshgen_download": 0.079,
+        "blender_process": 34.593,
+        "texture_pack": 0.62
+      },
+      "server_s": 100.64,
+      "wall_s": 102.4,
+      "attempts": [
+        {
+          "seed": 7,
+          "concept_job": "concept_txt_20261208_141931_113bc8",
+          "concept_status": "done",
+          "concept_steps": {
+            "queue_wait": 0.005,
+            "preflight": 0.162,
+            "comfyui_generate": 30.361,
+            "download_outputs": 0.026,
+            "write_exchange": 0.016
+          },
+          "mesh_job": "mesh_20261208_142003_709dcd",
+          "mesh_status": "done",
+          "mesh_steps": {
+            "queue_wait": 0.004,
+            "preflight": 0.069,
+            "meshgen_generate": 34.66,
+            "meshgen_download": 0.079,
+            "blender_process": 34.593,
+            "texture_pack": 0.62,
+            "write_exchange": 0.053
+          },
+          "meshgen_note": "hunyuan3d-2mini:hunyuan3d-dit-v2-mini-turbo faces=200000 bg=rembg:0.63s load=22.35s gen=4.87s post=5.16s export=0.03s offload=module peak_alloc=2452MB peak_reserved=2590MB device_used_after=2852MB",
+          "ok": true,
+          "reason": "",
+          "quality": {
+            "iou": 0.891,
+            "tris": 6000,
+            "bbox_m": [
+              1.0148,
+              0.3974,
+              1.7999
+            ],
+            "uv_coverage": 0.64,
+            "uv_overlap": 0.0,
+            "lod_tris": [
+              6000,
+              3000,
+              1500
+            ],
+            "warnings": []
+          },
+          "wall_s": 102.4
+        }
+      ],
+      "ue": {
+        "steps_s": {
+          "ue_fetch": 0.022,
+          "ue_import": 1.247
+        },
+        "imported_at": "2026-12-08T14:22:54.525+00:00",
+        "assets": [
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_142003_709dcd/SM_Bookshelf",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_142003_709dcd/MI_Bookshelf",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_142003_709dcd/T_Bookshelf_D",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_142003_709dcd/T_Bookshelf_N",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_142003_709dcd/T_Bookshelf_ORM"
+        ],
+        "mesh": "/Game/ArtFlow/Generated/20261208/mesh_20261208_142003_709dcd/SM_Bookshelf"
+      }
+    },
+    {
+      "id": "c04",
+      "tier": "complex",
+      "asset": "WeaponRack",
+      "anchor": null,
+      "params": {
+        "target_height_m": 1.6,
+        "target_tris": 8000,
+        "collision": "decomp",
+        "max_hulls": 8
+      },
+      "ok": true,
+      "retries": 0,
+      "first_pass": true,
+      "concept_job": "concept_txt_20261208_142113_60c326",
+      "mesh_job": "mesh_20261208_142145_c34fa4",
+      "seed": 7,
+      "quality": {
+        "iou": 0.677,
+        "tris": 7998,
+        "bbox_m": [
+          1.3905,
+          0.698,
+          1.6007
+        ],
+        "uv_coverage": 0.4087,
+        "uv_overlap": 0.0,
+        "lod_tris": [
+          7998,
+          3998,
+          1998
+        ],
+        "warnings": []
+      },
+      "server_steps_s": {
+        "preflight": 0.321,
+        "comfyui_generate": 31.434,
+        "download_outputs": 0.034,
+        "write_exchange": 0.071,
+        "meshgen_generate": 34.642,
+        "meshgen_download": 0.083,
+        "blender_process": 28.544,
+        "texture_pack": 0.601
+      },
+      "server_s": 95.73,
+      "wall_s": 96.3,
+      "attempts": [
+        {
+          "seed": 7,
+          "concept_job": "concept_txt_20261208_142113_60c326",
+          "concept_status": "done",
+          "concept_steps": {
+            "queue_wait": 0.005,
+            "preflight": 0.25,
+            "comfyui_generate": 31.434,
+            "download_outputs": 0.034,
+            "write_exchange": 0.014
+          },
+          "mesh_job": "mesh_20261208_142145_c34fa4",
+          "mesh_status": "done",
+          "mesh_steps": {
+            "queue_wait": 0.006,
+            "preflight": 0.071,
+            "meshgen_generate": 34.642,
+            "meshgen_download": 0.083,
+            "blender_process": 28.544,
+            "texture_pack": 0.601,
+            "write_exchange": 0.057
+          },
+          "meshgen_note": "hunyuan3d-2mini:hunyuan3d-dit-v2-mini-turbo faces=200000 bg=rembg:0.62s load=22.56s gen=4.81s post=5.22s export=0.03s offload=module peak_alloc=2452MB peak_reserved=2590MB device_used_after=2852MB",
+          "ok": true,
+          "reason": "",
+          "quality": {
+            "iou": 0.677,
+            "tris": 7998,
+            "bbox_m": [
+              1.3905,
+              0.698,
+              1.6007
+            ],
+            "uv_coverage": 0.4087,
+            "uv_overlap": 0.0,
+            "lod_tris": [
+              7998,
+              3998,
+              1998
+            ],
+            "warnings": []
+          },
+          "wall_s": 96.3
+        }
+      ],
+      "ue": {
+        "steps_s": {
+          "ue_fetch": 0.051,
+          "ue_import": 1.524
+        },
+        "imported_at": "2026-12-08T14:22:56.171+00:00",
+        "assets": [
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_142145_c34fa4/SM_WeaponRack",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_142145_c34fa4/MI_WeaponRack",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_142145_c34fa4/T_WeaponRack_D",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_142145_c34fa4/T_WeaponRack_N",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_142145_c34fa4/T_WeaponRack_ORM"
+        ],
+        "mesh": "/Game/ArtFlow/Generated/20261208/mesh_20261208_142145_c34fa4/SM_WeaponRack"
+      }
+    },
+    {
+      "id": "c05",
+      "tier": "complex",
+      "asset": "Signpost",
+      "anchor": null,
+      "params": {
+        "target_height_m": 2.0,
+        "target_tris": 5000,
+        "collision": "decomp",
+        "max_hulls": 8
+      },
+      "ok": true,
+      "retries": 0,
+      "first_pass": true,
+      "concept_job": "concept_txt_20261208_140724_3687a3",
+      "mesh_job": "mesh_20261208_140757_f676f4",
+      "seed": 7,
+      "quality": {
+        "iou": 0.63,
+        "tris": 5000,
+        "bbox_m": [
+          1.9421,
+          1.0112,
+          1.9998
+        ],
+        "uv_coverage": 0.4275,
+        "uv_overlap": 0.0053,
+        "lod_tris": [
+          5000,
+          2500,
+          1250
+        ],
+        "warnings": [
+          "UV 重叠 0.5%，烘焙会互相覆盖"
+        ]
+      },
+      "server_steps_s": {
+        "preflight": 0.254,
+        "comfyui_generate": 30.355,
+        "download_outputs": 0.034,
+        "write_exchange": 0.084,
+        "meshgen_generate": 28.564,
+        "meshgen_download": 0.074,
+        "blender_process": 20.447,
+        "texture_pack": 0.663
+      },
+      "server_s": 80.47,
+      "wall_s": 82.3,
+      "attempts": [
+        {
+          "seed": 7,
+          "concept_job": "concept_txt_20261208_140724_3687a3",
+          "concept_status": "done",
+          "concept_steps": {
+            "queue_wait": 0.005,
+            "preflight": 0.17,
+            "comfyui_generate": 30.355,
+            "download_outputs": 0.034,
+            "write_exchange": 0.015
+          },
+          "mesh_job": "mesh_20261208_140757_f676f4",
+          "mesh_status": "done",
+          "mesh_steps": {
+            "queue_wait": 0.005,
+            "preflight": 0.084,
+            "meshgen_generate": 28.564,
+            "meshgen_download": 0.074,
+            "blender_process": 20.447,
+            "texture_pack": 0.663,
+            "write_exchange": 0.069
+          },
+          "meshgen_note": "hunyuan3d-2mini:hunyuan3d-dit-v2-mini-turbo faces=168306 bg=rembg:0.6s load=22.14s gen=4.56s post=0.42s export=0.03s offload=module peak_alloc=2452MB peak_reserved=2590MB device_used_after=2852MB",
+          "ok": true,
+          "reason": "",
+          "quality": {
+            "iou": 0.63,
+            "tris": 5000,
+            "bbox_m": [
+              1.9421,
+              1.0112,
+              1.9998
+            ],
+            "uv_coverage": 0.4275,
+            "uv_overlap": 0.0053,
+            "lod_tris": [
+              5000,
+              2500,
+              1250
+            ],
+            "warnings": [
+              "UV 重叠 0.5%，烘焙会互相覆盖"
+            ]
+          },
+          "wall_s": 82.3
+        }
+      ],
+      "ue": {
+        "steps_s": {
+          "ue_fetch": 0.034,
+          "ue_import": 1.741
+        },
+        "imported_at": "2026-12-08T14:11:33.774+00:00",
+        "assets": [
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_140757_f676f4/SM_Signpost",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_140757_f676f4/MI_Signpost",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_140757_f676f4/T_Signpost_D",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_140757_f676f4/T_Signpost_N",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_140757_f676f4/T_Signpost_ORM"
+        ],
+        "mesh": "/Game/ArtFlow/Generated/20261208/mesh_20261208_140757_f676f4/SM_Signpost"
+      }
+    },
+    {
+      "id": "c06",
+      "tier": "complex",
+      "asset": "StreetLamp",
+      "anchor": null,
+      "params": {
+        "target_height_m": 2.5,
+        "target_tris": 6000,
+        "collision": "decomp",
+        "max_hulls": 8
+      },
+      "ok": true,
+      "retries": 1,
+      "first_pass": false,
+      "concept_job": "concept_txt_20261208_141001_442819",
+      "mesh_job": "mesh_20261208_141033_a9066c",
+      "seed": 1007,
+      "quality": {
+        "iou": 0.47,
+        "tris": 6000,
+        "bbox_m": [
+          2.175,
+          0.7154,
+          2.4998
+        ],
+        "uv_coverage": 0.3131,
+        "uv_overlap": 0.0007,
+        "lod_tris": [
+          6000,
+          3000,
+          1500
+        ],
+        "warnings": [
+          "模型剪影与概念图对不上（IoU=0.47），投影颜色可能错位"
+        ]
+      },
+      "server_steps_s": {
+        "preflight": 0.543,
+        "comfyui_generate": 59.917,
+        "download_outputs": 0.059,
+        "write_exchange": 0.139,
+        "meshgen_generate": 59.038,
+        "meshgen_download": 0.139,
+        "blender_process": 32.635,
+        "texture_pack": 1.172
+      },
+      "server_s": 153.64,
+      "wall_s": 156.6,
+      "attempts": [
+        {
+          "seed": 7,
+          "concept_job": "concept_txt_20261208_140847_c63309",
+          "concept_status": "done",
+          "concept_steps": {
+            "queue_wait": 0.007,
+            "preflight": 0.175,
+            "comfyui_generate": 29.356,
+            "download_outputs": 0.029,
+            "write_exchange": 0.015
+          },
+          "mesh_job": "mesh_20261208_140917_27c738",
+          "mesh_status": "done",
+          "mesh_steps": {
+            "queue_wait": 0.007,
+            "preflight": 0.118,
+            "meshgen_generate": 28.522,
+            "meshgen_download": 0.065,
+            "blender_process": 14.269,
+            "texture_pack": 0.524,
+            "write_exchange": 0.052
+          },
+          "meshgen_note": "hunyuan3d-2mini:hunyuan3d-dit-v2-mini-turbo faces=61648 bg=flood:0.43s load=22.65s gen=4.62s post=0.2s export=0.01s offload=module peak_alloc=2452MB peak_reserved=2590MB device_used_after=2832MB",
+          "ok": false,
+          "reason": "投影 IoU 0.08 < 0.4",
+          "quality": {
+            "iou": 0.084,
+            "tris": 6000,
+            "bbox_m": [
+              0.5454,
+              0.5491,
+              2.4999
+            ],
+            "uv_coverage": 0.4601,
+            "uv_overlap": 0.0001,
+            "lod_tris": [
+              6000,
+              3000,
+              1500
+            ],
+            "warnings": [
+              "模型剪影与概念图对不上（IoU=0.08），投影颜色可能错位"
+            ]
+          },
+          "wall_s": 74.3
+        },
+        {
+          "seed": 1007,
+          "concept_job": "concept_txt_20261208_141001_442819",
+          "concept_status": "done",
+          "concept_steps": {
+            "queue_wait": 0.008,
+            "preflight": 0.17,
+            "comfyui_generate": 30.561,
+            "download_outputs": 0.03,
+            "write_exchange": 0.014
+          },
+          "mesh_job": "mesh_20261208_141033_a9066c",
+          "mesh_status": "done",
+          "mesh_steps": {
+            "queue_wait": 0.006,
+            "preflight": 0.08,
+            "meshgen_generate": 30.516,
+            "meshgen_download": 0.074,
+            "blender_process": 18.366,
+            "texture_pack": 0.648,
+            "write_exchange": 0.058
+          },
+          "meshgen_note": "hunyuan3d-2mini:hunyuan3d-dit-v2-mini-turbo faces=165570 bg=rembg:0.58s load=22.81s gen=4.59s post=0.4s export=0.02s offload=module peak_alloc=2452MB peak_reserved=2590MB device_used_after=2852MB",
+          "ok": true,
+          "reason": "",
+          "quality": {
+            "iou": 0.47,
+            "tris": 6000,
+            "bbox_m": [
+              2.175,
+              0.7154,
+              2.4998
+            ],
+            "uv_coverage": 0.3131,
+            "uv_overlap": 0.0007,
+            "lod_tris": [
+              6000,
+              3000,
+              1500
+            ],
+            "warnings": [
+              "模型剪影与概念图对不上（IoU=0.47），投影颜色可能错位"
+            ]
+          },
+          "wall_s": 82.3
+        }
+      ],
+      "ue": {
+        "steps_s": {
+          "ue_fetch": 0.043,
+          "ue_import": 1.884
+        },
+        "imported_at": "2026-12-08T14:11:35.763+00:00",
+        "assets": [
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_141033_a9066c/SM_StreetLamp",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_141033_a9066c/MI_StreetLamp",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_141033_a9066c/T_StreetLamp_D",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_141033_a9066c/T_StreetLamp_N",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_141033_a9066c/T_StreetLamp_ORM"
+        ],
+        "mesh": "/Game/ArtFlow/Generated/20261208/mesh_20261208_141033_a9066c/SM_StreetLamp"
+      }
+    },
+    {
+      "id": "m01",
+      "tier": "medium",
+      "asset": "TreeStump",
+      "anchor": "p3",
+      "params": {
+        "target_height_m": 0.7,
+        "target_tris": 5000,
+        "collision": "convex"
+      },
+      "ok": true,
+      "retries": 0,
+      "first_pass": true,
+      "concept_job": "concept_txt_20261208_134751_ac0346",
+      "mesh_job": "mesh_20261208_134823_248304",
+      "seed": 7,
+      "quality": {
+        "iou": 0.81,
+        "tris": 5000,
+        "bbox_m": [
+          0.809,
+          0.803,
+          0.6991
+        ],
+        "uv_coverage": 0.2731,
+        "uv_overlap": 0.0007,
+        "lod_tris": [
+          5000,
+          2500,
+          1250
+        ],
+        "warnings": []
+      },
+      "server_steps_s": {
+        "preflight": 0.241,
+        "comfyui_generate": 31.381,
+        "download_outputs": 0.034,
+        "write_exchange": 0.077,
+        "meshgen_generate": 38.741,
+        "meshgen_download": 0.083,
+        "blender_process": 14.345,
+        "texture_pack": 0.689
+      },
+      "server_s": 85.59,
+      "wall_s": 86.3,
+      "attempts": [
+        {
+          "seed": 7,
+          "concept_job": "concept_txt_20261208_134751_ac0346",
+          "concept_status": "done",
+          "concept_steps": {
+            "queue_wait": 0.006,
+            "preflight": 0.168,
+            "comfyui_generate": 31.381,
+            "download_outputs": 0.034,
+            "write_exchange": 0.017
+          },
+          "mesh_job": "mesh_20261208_134823_248304",
+          "mesh_status": "done",
+          "mesh_steps": {
+            "queue_wait": 0.006,
+            "preflight": 0.073,
+            "meshgen_generate": 38.741,
+            "meshgen_download": 0.083,
+            "blender_process": 14.345,
+            "texture_pack": 0.689,
+            "write_exchange": 0.06
+          },
+          "meshgen_note": "hunyuan3d-2mini:hunyuan3d-dit-v2-mini-turbo faces=200000 bg=rembg:0.59s load=22.68s gen=5.3s post=9.6s export=0.03s offload=module peak_alloc=2452MB peak_reserved=2590MB device_used_after=2872MB",
+          "ok": true,
+          "reason": "",
+          "quality": {
+            "iou": 0.81,
+            "tris": 5000,
+            "bbox_m": [
+              0.809,
+              0.803,
+              0.6991
+            ],
+            "uv_coverage": 0.2731,
+            "uv_overlap": 0.0007,
+            "lod_tris": [
+              5000,
+              2500,
+              1250
+            ],
+            "warnings": []
+          },
+          "wall_s": 86.3
+        }
+      ],
+      "ue": {
+        "steps_s": {
+          "ue_fetch": 0.077,
+          "ue_import": 1.866
+        },
+        "imported_at": "2026-12-08T14:11:37.755+00:00",
+        "assets": [
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_134823_248304/SM_TreeStump",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_134823_248304/MI_TreeStump",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_134823_248304/T_TreeStump_D",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_134823_248304/T_TreeStump_N",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_134823_248304/T_TreeStump_ORM"
+        ],
+        "mesh": "/Game/ArtFlow/Generated/20261208/mesh_20261208_134823_248304/SM_TreeStump"
+      }
+    },
+    {
+      "id": "m02",
+      "tier": "medium",
+      "asset": "TreasureChest",
+      "anchor": null,
+      "params": {
+        "target_height_m": 0.6,
+        "target_tris": 5000,
+        "collision": "box"
+      },
+      "ok": true,
+      "retries": 0,
+      "first_pass": true,
+      "concept_job": "concept_txt_20261208_134918_fefcdd",
+      "mesh_job": "mesh_20261208_134952_4a4060",
+      "seed": 7,
+      "quality": {
+        "iou": 0.75,
+        "tris": 5000,
+        "bbox_m": [
+          0.3882,
+          0.5686,
+          0.6001
+        ],
+        "uv_coverage": 0.5648,
+        "uv_overlap": 0.001,
+        "lod_tris": [
+          5000,
+          2500,
+          1250
+        ],
+        "warnings": []
+      },
+      "server_steps_s": {
+        "preflight": 0.253,
+        "comfyui_generate": 32.426,
+        "download_outputs": 0.027,
+        "write_exchange": 0.095,
+        "meshgen_generate": 42.709,
+        "meshgen_download": 0.087,
+        "blender_process": 16.319,
+        "texture_pack": 0.636
+      },
+      "server_s": 92.55,
+      "wall_s": 94.3,
+      "attempts": [
+        {
+          "seed": 7,
+          "concept_job": "concept_txt_20261208_134918_fefcdd",
+          "concept_status": "done",
+          "concept_steps": {
+            "queue_wait": 0.005,
+            "preflight": 0.184,
+            "comfyui_generate": 32.426,
+            "download_outputs": 0.027,
+            "write_exchange": 0.018
+          },
+          "mesh_job": "mesh_20261208_134952_4a4060",
+          "mesh_status": "done",
+          "mesh_steps": {
+            "queue_wait": 0.005,
+            "preflight": 0.069,
+            "meshgen_generate": 42.709,
+            "meshgen_download": 0.087,
+            "blender_process": 16.319,
+            "texture_pack": 0.636,
+            "write_exchange": 0.077
+          },
+          "meshgen_note": "hunyuan3d-2mini:hunyuan3d-dit-v2-mini-turbo faces=200000 bg=rembg:0.66s load=22.1s gen=5.25s post=14.11s export=0.03s offload=module peak_alloc=2452MB peak_reserved=2590MB device_used_after=2892MB",
+          "ok": true,
+          "reason": "",
+          "quality": {
+            "iou": 0.75,
+            "tris": 5000,
+            "bbox_m": [
+              0.3882,
+              0.5686,
+              0.6001
+            ],
+            "uv_coverage": 0.5648,
+            "uv_overlap": 0.001,
+            "lod_tris": [
+              5000,
+              2500,
+              1250
+            ],
+            "warnings": []
+          },
+          "wall_s": 94.3
+        }
+      ],
+      "ue": {
+        "steps_s": {
+          "ue_fetch": 0.048,
+          "ue_import": 1.857
+        },
+        "imported_at": "2026-12-08T14:11:39.726+00:00",
+        "assets": [
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_134952_4a4060/SM_TreasureChest",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_134952_4a4060/MI_TreasureChest",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_134952_4a4060/T_TreasureChest_D",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_134952_4a4060/T_TreasureChest_N",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_134952_4a4060/T_TreasureChest_ORM"
+        ],
+        "mesh": "/Game/ArtFlow/Generated/20261208/mesh_20261208_134952_4a4060/SM_TreasureChest"
+      }
+    },
+    {
+      "id": "m03",
+      "tier": "medium",
+      "asset": "OilLantern",
+      "anchor": null,
+      "params": {
+        "target_height_m": 0.4,
+        "target_tris": 3000,
+        "collision": "convex"
+      },
+      "ok": true,
+      "retries": 0,
+      "first_pass": true,
+      "concept_job": "concept_txt_20261208_141445_421bee",
+      "mesh_job": "mesh_20261208_141517_ddbf7d",
+      "seed": 7,
+      "quality": {
+        "iou": 0.875,
+        "tris": 3000,
+        "bbox_m": [
+          0.2141,
+          0.2005,
+          0.4003
+        ],
+        "uv_coverage": 0.3259,
+        "uv_overlap": 0.0005,
+        "lod_tris": [
+          3000,
+          1500,
+          750
+        ],
+        "warnings": []
+      },
+      "server_steps_s": {
+        "preflight": 0.271,
+        "comfyui_generate": 31.417,
+        "download_outputs": 0.037,
+        "write_exchange": 0.077,
+        "meshgen_generate": 32.576,
+        "meshgen_download": 0.078,
+        "blender_process": 14.245,
+        "texture_pack": 0.755
+      },
+      "server_s": 79.46,
+      "wall_s": 80.3,
+      "attempts": [
+        {
+          "seed": 7,
+          "concept_job": "concept_txt_20261208_141445_421bee",
+          "concept_status": "done",
+          "concept_steps": {
+            "queue_wait": 0.006,
+            "preflight": 0.201,
+            "comfyui_generate": 31.417,
+            "download_outputs": 0.037,
+            "write_exchange": 0.014
+          },
+          "mesh_job": "mesh_20261208_141517_ddbf7d",
+          "mesh_status": "done",
+          "mesh_steps": {
+            "queue_wait": 0.011,
+            "preflight": 0.07,
+            "meshgen_generate": 32.576,
+            "meshgen_download": 0.078,
+            "blender_process": 14.245,
+            "texture_pack": 0.755,
+            "write_exchange": 0.063
+          },
+          "meshgen_note": "hunyuan3d-2mini:hunyuan3d-dit-v2-mini-turbo faces=200000 bg=rembg:0.63s load=22.35s gen=4.78s post=3.64s export=0.03s offload=module peak_alloc=2452MB peak_reserved=2590MB device_used_after=2852MB",
+          "ok": true,
+          "reason": "",
+          "quality": {
+            "iou": 0.875,
+            "tris": 3000,
+            "bbox_m": [
+              0.2141,
+              0.2005,
+              0.4003
+            ],
+            "uv_coverage": 0.3259,
+            "uv_overlap": 0.0005,
+            "lod_tris": [
+              3000,
+              1500,
+              750
+            ],
+            "warnings": []
+          },
+          "wall_s": 80.3
+        }
+      ],
+      "ue": {
+        "steps_s": {
+          "ue_fetch": 0.036,
+          "ue_import": 1.621
+        },
+        "imported_at": "2026-12-08T14:22:57.885+00:00",
+        "assets": [
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_141517_ddbf7d/SM_OilLantern",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_141517_ddbf7d/MI_OilLantern",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_141517_ddbf7d/T_OilLantern_D",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_141517_ddbf7d/T_OilLantern_N",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_141517_ddbf7d/T_OilLantern_ORM"
+        ],
+        "mesh": "/Game/ArtFlow/Generated/20261208/mesh_20261208_141517_ddbf7d/SM_OilLantern"
+      }
+    },
+    {
+      "id": "m04",
+      "tier": "medium",
+      "asset": "MossyBoulder",
+      "anchor": null,
+      "params": {
+        "target_height_m": 1.0,
+        "target_tris": 5000,
+        "collision": "convex"
+      },
+      "ok": true,
+      "retries": 0,
+      "first_pass": true,
+      "concept_job": "concept_txt_20261208_135212_cd7970",
+      "mesh_job": "mesh_20261208_135245_a41c81",
+      "seed": 7,
+      "quality": {
+        "iou": 0.924,
+        "tris": 5000,
+        "bbox_m": [
+          1.1114,
+          1.1197,
+          1.0011
+        ],
+        "uv_coverage": 0.4745,
+        "uv_overlap": 0.0,
+        "lod_tris": [
+          5000,
+          2500,
+          1250
+        ],
+        "warnings": []
+      },
+      "server_steps_s": {
+        "preflight": 0.26,
+        "comfyui_generate": 30.407,
+        "download_outputs": 0.03,
+        "write_exchange": 0.075,
+        "meshgen_generate": 38.889,
+        "meshgen_download": 0.097,
+        "blender_process": 14.27,
+        "texture_pack": 0.482
+      },
+      "server_s": 84.51,
+      "wall_s": 86.3,
+      "attempts": [
+        {
+          "seed": 7,
+          "concept_job": "concept_txt_20261208_135212_cd7970",
+          "concept_status": "done",
+          "concept_steps": {
+            "queue_wait": 0.005,
+            "preflight": 0.173,
+            "comfyui_generate": 30.407,
+            "download_outputs": 0.03,
+            "write_exchange": 0.017
+          },
+          "mesh_job": "mesh_20261208_135245_a41c81",
+          "mesh_status": "done",
+          "mesh_steps": {
+            "queue_wait": 0.006,
+            "preflight": 0.087,
+            "meshgen_generate": 38.889,
+            "meshgen_download": 0.097,
+            "blender_process": 14.27,
+            "texture_pack": 0.482,
+            "write_exchange": 0.058
+          },
+          "meshgen_note": "hunyuan3d-2mini:hunyuan3d-dit-v2-mini-turbo faces=200000 bg=rembg:0.63s load=23.07s gen=5.25s post=7.97s export=0.03s offload=module peak_alloc=2452MB peak_reserved=2590MB device_used_after=2872MB",
+          "ok": true,
+          "reason": "",
+          "quality": {
+            "iou": 0.924,
+            "tris": 5000,
+            "bbox_m": [
+              1.1114,
+              1.1197,
+              1.0011
+            ],
+            "uv_coverage": 0.4745,
+            "uv_overlap": 0.0,
+            "lod_tris": [
+              5000,
+              2500,
+              1250
+            ],
+            "warnings": []
+          },
+          "wall_s": 86.3
+        }
+      ],
+      "ue": {
+        "steps_s": {
+          "ue_fetch": 0.053,
+          "ue_import": 1.706
+        },
+        "imported_at": "2026-12-08T14:11:43.368+00:00",
+        "assets": [
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_135245_a41c81/SM_MossyBoulder",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_135245_a41c81/MI_MossyBoulder",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_135245_a41c81/T_MossyBoulder_D",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_135245_a41c81/T_MossyBoulder_N",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_135245_a41c81/T_MossyBoulder_ORM"
+        ],
+        "mesh": "/Game/ArtFlow/Generated/20261208/mesh_20261208_135245_a41c81/SM_MossyBoulder"
+      }
+    },
+    {
+      "id": "m05",
+      "tier": "medium",
+      "asset": "Cauldron",
+      "anchor": null,
+      "params": {
+        "target_height_m": 0.6,
+        "target_tris": 5000,
+        "collision": "convex"
+      },
+      "ok": true,
+      "retries": 0,
+      "first_pass": true,
+      "concept_job": "concept_txt_20261208_135339_23410b",
+      "mesh_job": "mesh_20261208_135411_9e2e08",
+      "seed": 7,
+      "quality": {
+        "iou": 0.826,
+        "tris": 5000,
+        "bbox_m": [
+          0.5534,
+          0.4497,
+          0.6005
+        ],
+        "uv_coverage": 0.4587,
+        "uv_overlap": 0.0002,
+        "lod_tris": [
+          5000,
+          2500,
+          1250
+        ],
+        "warnings": []
+      },
+      "server_steps_s": {
+        "preflight": 0.245,
+        "comfyui_generate": 30.394,
+        "download_outputs": 0.028,
+        "write_exchange": 0.076,
+        "meshgen_generate": 34.884,
+        "meshgen_download": 0.084,
+        "blender_process": 14.31,
+        "texture_pack": 0.642
+      },
+      "server_s": 80.66,
+      "wall_s": 82.3,
+      "attempts": [
+        {
+          "seed": 7,
+          "concept_job": "concept_txt_20261208_135339_23410b",
+          "concept_status": "done",
+          "concept_steps": {
+            "queue_wait": 0.008,
+            "preflight": 0.175,
+            "comfyui_generate": 30.394,
+            "download_outputs": 0.028,
+            "write_exchange": 0.018
+          },
+          "mesh_job": "mesh_20261208_135411_9e2e08",
+          "mesh_status": "done",
+          "mesh_steps": {
+            "queue_wait": 0.005,
+            "preflight": 0.07,
+            "meshgen_generate": 34.884,
+            "meshgen_download": 0.084,
+            "blender_process": 14.31,
+            "texture_pack": 0.642,
+            "write_exchange": 0.058
+          },
+          "meshgen_note": "hunyuan3d-2mini:hunyuan3d-dit-v2-mini-turbo faces=200000 bg=rembg:0.62s load=22.66s gen=5.07s post=5.92s export=0.04s offload=module peak_alloc=2452MB peak_reserved=2590MB device_used_after=2872MB",
+          "ok": true,
+          "reason": "",
+          "quality": {
+            "iou": 0.826,
+            "tris": 5000,
+            "bbox_m": [
+              0.5534,
+              0.4497,
+              0.6005
+            ],
+            "uv_coverage": 0.4587,
+            "uv_overlap": 0.0002,
+            "lod_tris": [
+              5000,
+              2500,
+              1250
+            ],
+            "warnings": []
+          },
+          "wall_s": 82.3
+        }
+      ],
+      "ue": {
+        "steps_s": {
+          "ue_fetch": 0.018,
+          "ue_import": 1.728
+        },
+        "imported_at": "2026-12-08T14:11:45.190+00:00",
+        "assets": [
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_135411_9e2e08/SM_Cauldron",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_135411_9e2e08/MI_Cauldron",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_135411_9e2e08/T_Cauldron_D",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_135411_9e2e08/T_Cauldron_N",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_135411_9e2e08/T_Cauldron_ORM"
+        ],
+        "mesh": "/Game/ArtFlow/Generated/20261208/mesh_20261208_135411_9e2e08/SM_Cauldron"
+      }
+    },
+    {
+      "id": "m06",
+      "tier": "medium",
+      "asset": "TavernStool",
+      "anchor": null,
+      "params": {
+        "target_height_m": 0.5,
+        "target_tris": 3000,
+        "collision": "convex"
+      },
+      "ok": true,
+      "retries": 0,
+      "first_pass": true,
+      "concept_job": "concept_txt_20261208_141606_7453cf",
+      "mesh_job": "mesh_20261208_141634_384b66",
+      "seed": 7,
+      "quality": {
+        "iou": 0.507,
+        "tris": 3000,
+        "bbox_m": [
+          0.3344,
+          0.3294,
+          0.5003
+        ],
+        "uv_coverage": 0.4712,
+        "uv_overlap": 0.0,
+        "lod_tris": [
+          3000,
+          1500,
+          750
+        ],
+        "warnings": []
+      },
+      "server_steps_s": {
+        "preflight": 0.244,
+        "comfyui_generate": 27.59,
+        "download_outputs": 0.029,
+        "write_exchange": 0.07,
+        "meshgen_generate": 32.59,
+        "meshgen_download": 0.076,
+        "blender_process": 14.221,
+        "texture_pack": 0.586
+      },
+      "server_s": 75.41,
+      "wall_s": 76.3,
+      "attempts": [
+        {
+          "seed": 7,
+          "concept_job": "concept_txt_20261208_141606_7453cf",
+          "concept_status": "done",
+          "concept_steps": {
+            "queue_wait": 0.005,
+            "preflight": 0.162,
+            "comfyui_generate": 27.59,
+            "download_outputs": 0.029,
+            "write_exchange": 0.015
+          },
+          "mesh_job": "mesh_20261208_141634_384b66",
+          "mesh_status": "done",
+          "mesh_steps": {
+            "queue_wait": 0.006,
+            "preflight": 0.082,
+            "meshgen_generate": 32.59,
+            "meshgen_download": 0.076,
+            "blender_process": 14.221,
+            "texture_pack": 0.586,
+            "write_exchange": 0.055
+          },
+          "meshgen_note": "hunyuan3d-2mini:hunyuan3d-dit-v2-mini-turbo faces=200000 bg=rembg:0.56s load=21.85s gen=4.94s post=4.01s export=0.03s offload=module peak_alloc=2452MB peak_reserved=2590MB device_used_after=2852MB",
+          "ok": true,
+          "reason": "",
+          "quality": {
+            "iou": 0.507,
+            "tris": 3000,
+            "bbox_m": [
+              0.3344,
+              0.3294,
+              0.5003
+            ],
+            "uv_coverage": 0.4712,
+            "uv_overlap": 0.0,
+            "lod_tris": [
+              3000,
+              1500,
+              750
+            ],
+            "warnings": []
+          },
+          "wall_s": 76.3
+        }
+      ],
+      "ue": {
+        "steps_s": {
+          "ue_fetch": 0.07,
+          "ue_import": 1.528
+        },
+        "imported_at": "2026-12-08T14:22:59.545+00:00",
+        "assets": [
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_141634_384b66/SM_TavernStool",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_141634_384b66/MI_TavernStool",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_141634_384b66/T_TavernStool_D",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_141634_384b66/T_TavernStool_N",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_141634_384b66/T_TavernStool_ORM"
+        ],
+        "mesh": "/Game/ArtFlow/Generated/20261208/mesh_20261208_141634_384b66/SM_TavernStool"
+      }
+    },
+    {
+      "id": "m07",
+      "tier": "medium",
+      "asset": "WaterTrough",
+      "anchor": null,
+      "params": {
+        "target_height_m": 0.5,
+        "target_tris": 5000,
+        "collision": "convex"
+      },
+      "ok": true,
+      "retries": 0,
+      "first_pass": true,
+      "concept_job": "concept_txt_20261208_135622_7c0313",
+      "mesh_job": "mesh_20261208_135654_8c5050",
+      "seed": 7,
+      "quality": {
+        "iou": 0.69,
+        "tris": 5000,
+        "bbox_m": [
+          0.8239,
+          0.3049,
+          0.5003
+        ],
+        "uv_coverage": 0.442,
+        "uv_overlap": 0.0,
+        "lod_tris": [
+          5000,
+          2500,
+          1250
+        ],
+        "warnings": []
+      },
+      "server_steps_s": {
+        "preflight": 0.259,
+        "comfyui_generate": 30.692,
+        "download_outputs": 0.031,
+        "write_exchange": 0.073,
+        "meshgen_generate": 34.637,
+        "meshgen_download": 0.08,
+        "blender_process": 14.358,
+        "texture_pack": 0.62
+      },
+      "server_s": 80.75,
+      "wall_s": 82.3,
+      "attempts": [
+        {
+          "seed": 7,
+          "concept_job": "concept_txt_20261208_135622_7c0313",
+          "concept_status": "done",
+          "concept_steps": {
+            "queue_wait": 0.005,
+            "preflight": 0.166,
+            "comfyui_generate": 30.692,
+            "download_outputs": 0.031,
+            "write_exchange": 0.014
+          },
+          "mesh_job": "mesh_20261208_135654_8c5050",
+          "mesh_status": "done",
+          "mesh_steps": {
+            "queue_wait": 0.005,
+            "preflight": 0.093,
+            "meshgen_generate": 34.637,
+            "meshgen_download": 0.08,
+            "blender_process": 14.358,
+            "texture_pack": 0.62,
+            "write_exchange": 0.059
+          },
+          "meshgen_note": "hunyuan3d-2mini:hunyuan3d-dit-v2-mini-turbo faces=200000 bg=rembg:0.56s load=22.89s gen=4.88s post=4.31s export=0.03s offload=module peak_alloc=2452MB peak_reserved=2590MB device_used_after=2852MB",
+          "ok": true,
+          "reason": "",
+          "quality": {
+            "iou": 0.69,
+            "tris": 5000,
+            "bbox_m": [
+              0.8239,
+              0.3049,
+              0.5003
+            ],
+            "uv_coverage": 0.442,
+            "uv_overlap": 0.0,
+            "lod_tris": [
+              5000,
+              2500,
+              1250
+            ],
+            "warnings": []
+          },
+          "wall_s": 82.3
+        }
+      ],
+      "ue": {
+        "steps_s": {
+          "ue_fetch": 0.029,
+          "ue_import": 1.704
+        },
+        "imported_at": "2026-12-08T14:11:48.861+00:00",
+        "assets": [
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_135654_8c5050/SM_WaterTrough",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_135654_8c5050/MI_WaterTrough",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_135654_8c5050/T_WaterTrough_D",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_135654_8c5050/T_WaterTrough_N",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_135654_8c5050/T_WaterTrough_ORM"
+        ],
+        "mesh": "/Game/ArtFlow/Generated/20261208/mesh_20261208_135654_8c5050/SM_WaterTrough"
+      }
+    },
+    {
+      "id": "s01",
+      "tier": "simple",
+      "asset": "AmmoCrate",
+      "anchor": "p3",
+      "params": {
+        "target_height_m": 0.6,
+        "target_tris": 2500,
+        "collision": "box"
+      },
+      "ok": true,
+      "retries": 0,
+      "first_pass": true,
+      "concept_job": "concept_txt_20261208_133650_80cf84",
+      "mesh_job": "mesh_20261208_133730_bf23d7",
+      "seed": 7,
+      "quality": {
+        "iou": 0.773,
+        "tris": 2500,
+        "bbox_m": [
+          0.5508,
+          0.7994,
+          0.5987
+        ],
+        "uv_coverage": 0.4111,
+        "uv_overlap": 0.0001,
+        "lod_tris": [
+          2500,
+          1250,
+          624
+        ],
+        "warnings": []
+      },
+      "server_steps_s": {
+        "preflight": 0.261,
+        "comfyui_generate": 38.469,
+        "download_outputs": 0.034,
+        "write_exchange": 0.074,
+        "meshgen_generate": 44.891,
+        "meshgen_download": 0.083,
+        "blender_process": 14.319,
+        "texture_pack": 0.75
+      },
+      "server_s": 98.88,
+      "wall_s": 102.4,
+      "attempts": [
+        {
+          "seed": 7,
+          "concept_job": "concept_txt_20261208_133650_80cf84",
+          "concept_status": "done",
+          "concept_steps": {
+            "queue_wait": 0.006,
+            "preflight": 0.172,
+            "comfyui_generate": 38.469,
+            "download_outputs": 0.034,
+            "write_exchange": 0.017
+          },
+          "mesh_job": "mesh_20261208_133730_bf23d7",
+          "mesh_status": "done",
+          "mesh_steps": {
+            "queue_wait": 0.007,
+            "preflight": 0.089,
+            "meshgen_generate": 44.891,
+            "meshgen_download": 0.083,
+            "blender_process": 14.319,
+            "texture_pack": 0.75,
+            "write_exchange": 0.057
+          },
+          "meshgen_note": "hunyuan3d-2mini:hunyuan3d-dit-v2-mini-turbo faces=200000 bg=rembg:0.84s load=28.17s gen=5.19s post=9.42s export=0.03s offload=module peak_alloc=2452MB peak_reserved=2590MB device_used_after=2892MB",
+          "ok": true,
+          "reason": "",
+          "quality": {
+            "iou": 0.773,
+            "tris": 2500,
+            "bbox_m": [
+              0.5508,
+              0.7994,
+              0.5987
+            ],
+            "uv_coverage": 0.4111,
+            "uv_overlap": 0.0001,
+            "lod_tris": [
+              2500,
+              1250,
+              624
+            ],
+            "warnings": []
+          },
+          "wall_s": 102.4
+        }
+      ],
+      "ue": {
+        "steps_s": {
+          "ue_fetch": 0.058,
+          "ue_import": 1.689
+        },
+        "imported_at": "2026-12-08T14:11:50.665+00:00",
+        "assets": [
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_133730_bf23d7/SM_AmmoCrate",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_133730_bf23d7/MI_AmmoCrate",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_133730_bf23d7/T_AmmoCrate_D",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_133730_bf23d7/T_AmmoCrate_N",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_133730_bf23d7/T_AmmoCrate_ORM"
+        ],
+        "mesh": "/Game/ArtFlow/Generated/20261208/mesh_20261208_133730_bf23d7/SM_AmmoCrate"
+      }
+    },
+    {
+      "id": "s02",
+      "tier": "simple",
+      "asset": "WoodenBarrel",
+      "anchor": null,
+      "params": {
+        "target_height_m": 0.9,
+        "target_tris": 2500,
+        "collision": "convex"
+      },
+      "ok": true,
+      "retries": 0,
+      "first_pass": true,
+      "concept_job": "concept_txt_20261208_133833_43d935",
+      "mesh_job": "mesh_20261208_133907_7592c0",
+      "seed": 7,
+      "quality": {
+        "iou": 0.922,
+        "tris": 2500,
+        "bbox_m": [
+          0.6786,
+          0.6698,
+          0.9004
+        ],
+        "uv_coverage": 0.5249,
+        "uv_overlap": 0.0,
+        "lod_tris": [
+          2500,
+          1250,
+          624
+        ],
+        "warnings": []
+      },
+      "server_steps_s": {
+        "preflight": 0.516,
+        "comfyui_generate": 33.605,
+        "download_outputs": 0.119,
+        "write_exchange": 0.1,
+        "meshgen_generate": 44.91,
+        "meshgen_download": 0.081,
+        "blender_process": 18.356,
+        "texture_pack": 0.653
+      },
+      "server_s": 98.34,
+      "wall_s": 100.4,
+      "attempts": [
+        {
+          "seed": 7,
+          "concept_job": "concept_txt_20261208_133833_43d935",
+          "concept_status": "done",
+          "concept_steps": {
+            "queue_wait": 0.005,
+            "preflight": 0.213,
+            "comfyui_generate": 33.605,
+            "download_outputs": 0.119,
+            "write_exchange": 0.031
+          },
+          "mesh_job": "mesh_20261208_133907_7592c0",
+          "mesh_status": "done",
+          "mesh_steps": {
+            "queue_wait": 0.006,
+            "preflight": 0.303,
+            "meshgen_generate": 44.91,
+            "meshgen_download": 0.081,
+            "blender_process": 18.356,
+            "texture_pack": 0.653,
+            "write_exchange": 0.069
+          },
+          "meshgen_note": "hunyuan3d-2mini:hunyuan3d-dit-v2-mini-turbo faces=200000 bg=rembg:0.84s load=27.98s gen=6.11s post=8.66s export=0.04s offload=module peak_alloc=2452MB peak_reserved=2590MB device_used_after=2872MB",
+          "ok": true,
+          "reason": "",
+          "quality": {
+            "iou": 0.922,
+            "tris": 2500,
+            "bbox_m": [
+              0.6786,
+              0.6698,
+              0.9004
+            ],
+            "uv_coverage": 0.5249,
+            "uv_overlap": 0.0,
+            "lod_tris": [
+              2500,
+              1250,
+              624
+            ],
+            "warnings": []
+          },
+          "wall_s": 100.4
+        }
+      ],
+      "ue": {
+        "steps_s": {
+          "ue_fetch": 0.036,
+          "ue_import": 1.418
+        },
+        "imported_at": "2026-12-08T14:11:52.215+00:00",
+        "assets": [
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_133907_7592c0/SM_WoodenBarrel",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_133907_7592c0/MI_WoodenBarrel",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_133907_7592c0/T_WoodenBarrel_D",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_133907_7592c0/T_WoodenBarrel_N",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_133907_7592c0/T_WoodenBarrel_ORM"
+        ],
+        "mesh": "/Game/ArtFlow/Generated/20261208/mesh_20261208_133907_7592c0/SM_WoodenBarrel"
+      }
+    },
+    {
+      "id": "s03",
+      "tier": "simple",
+      "asset": "ClayJar",
+      "anchor": null,
+      "params": {
+        "target_height_m": 0.5,
+        "target_tris": 2500,
+        "collision": "convex"
+      },
+      "ok": true,
+      "retries": 0,
+      "first_pass": true,
+      "concept_job": "concept_txt_20261208_134013_a46292",
+      "mesh_job": "mesh_20261208_134053_31e214",
+      "seed": 7,
+      "quality": {
+        "iou": 0.921,
+        "tris": 2500,
+        "bbox_m": [
+          0.4344,
+          0.4355,
+          0.5004
+        ],
+        "uv_coverage": 0.5473,
+        "uv_overlap": 0.0,
+        "lod_tris": [
+          2500,
+          1250,
+          624
+        ],
+        "warnings": []
+      },
+      "server_steps_s": {
+        "preflight": 0.365,
+        "comfyui_generate": 39.654,
+        "download_outputs": 0.047,
+        "write_exchange": 0.073,
+        "meshgen_generate": 42.928,
+        "meshgen_download": 0.092,
+        "blender_process": 18.345,
+        "texture_pack": 0.656
+      },
+      "server_s": 102.16,
+      "wall_s": 104.4,
+      "attempts": [
+        {
+          "seed": 7,
+          "concept_job": "concept_txt_20261208_134013_a46292",
+          "concept_status": "done",
+          "concept_steps": {
+            "queue_wait": 0.006,
+            "preflight": 0.194,
+            "comfyui_generate": 39.654,
+            "download_outputs": 0.047,
+            "write_exchange": 0.019
+          },
+          "mesh_job": "mesh_20261208_134053_31e214",
+          "mesh_status": "done",
+          "mesh_steps": {
+            "queue_wait": 0.007,
+            "preflight": 0.171,
+            "meshgen_generate": 42.928,
+            "meshgen_download": 0.092,
+            "blender_process": 18.345,
+            "texture_pack": 0.656,
+            "write_exchange": 0.054
+          },
+          "meshgen_note": "hunyuan3d-2mini:hunyuan3d-dit-v2-mini-turbo faces=200000 bg=rembg:0.91s load=27.49s gen=6.01s post=7.41s export=0.04s offload=module peak_alloc=2452MB peak_reserved=2590MB device_used_after=2872MB",
+          "ok": true,
+          "reason": "",
+          "quality": {
+            "iou": 0.921,
+            "tris": 2500,
+            "bbox_m": [
+              0.4344,
+              0.4355,
+              0.5004
+            ],
+            "uv_coverage": 0.5473,
+            "uv_overlap": 0.0,
+            "lod_tris": [
+              2500,
+              1250,
+              624
+            ],
+            "warnings": []
+          },
+          "wall_s": 104.4
+        }
+      ],
+      "ue": {
+        "steps_s": {
+          "ue_fetch": 0.052,
+          "ue_import": 1.633
+        },
+        "imported_at": "2026-12-08T14:11:53.936+00:00",
+        "assets": [
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_134053_31e214/SM_ClayJar",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_134053_31e214/MI_ClayJar",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_134053_31e214/T_ClayJar_D",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_134053_31e214/T_ClayJar_N",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_134053_31e214/T_ClayJar_ORM"
+        ],
+        "mesh": "/Game/ArtFlow/Generated/20261208/mesh_20261208_134053_31e214/SM_ClayJar"
+      }
+    },
+    {
+      "id": "s04",
+      "tier": "simple",
+      "asset": "GrainSack",
+      "anchor": null,
+      "params": {
+        "target_height_m": 0.6,
+        "target_tris": 2500,
+        "collision": "convex"
+      },
+      "ok": true,
+      "retries": 0,
+      "first_pass": true,
+      "concept_job": "concept_txt_20261208_134158_29e362",
+      "mesh_job": "mesh_20261208_134236_fd2dda",
+      "seed": 7,
+      "quality": {
+        "iou": 0.846,
+        "tris": 2500,
+        "bbox_m": [
+          0.6088,
+          0.3865,
+          0.6009
+        ],
+        "uv_coverage": 0.3843,
+        "uv_overlap": 0.0008,
+        "lod_tris": [
+          2500,
+          1250,
+          624
+        ],
+        "warnings": []
+      },
+      "server_steps_s": {
+        "preflight": 0.494,
+        "comfyui_generate": 37.825,
+        "download_outputs": 0.032,
+        "write_exchange": 0.098,
+        "meshgen_generate": 40.927,
+        "meshgen_download": 0.098,
+        "blender_process": 14.344,
+        "texture_pack": 0.686
+      },
+      "server_s": 94.5,
+      "wall_s": 96.4,
+      "attempts": [
+        {
+          "seed": 7,
+          "concept_job": "concept_txt_20261208_134158_29e362",
+          "concept_status": "done",
+          "concept_steps": {
+            "queue_wait": 0.007,
+            "preflight": 0.193,
+            "comfyui_generate": 37.825,
+            "download_outputs": 0.032,
+            "write_exchange": 0.019
+          },
+          "mesh_job": "mesh_20261208_134236_fd2dda",
+          "mesh_status": "done",
+          "mesh_steps": {
+            "queue_wait": 0.007,
+            "preflight": 0.301,
+            "meshgen_generate": 40.927,
+            "meshgen_download": 0.098,
+            "blender_process": 14.344,
+            "texture_pack": 0.686,
+            "write_exchange": 0.079
+          },
+          "meshgen_note": "hunyuan3d-2mini:hunyuan3d-dit-v2-mini-turbo faces=200000 bg=rembg:0.73s load=25.98s gen=6.15s post=7.38s export=0.03s offload=module peak_alloc=2452MB peak_reserved=2590MB device_used_after=2872MB",
+          "ok": true,
+          "reason": "",
+          "quality": {
+            "iou": 0.846,
+            "tris": 2500,
+            "bbox_m": [
+              0.6088,
+              0.3865,
+              0.6009
+            ],
+            "uv_coverage": 0.3843,
+            "uv_overlap": 0.0008,
+            "lod_tris": [
+              2500,
+              1250,
+              624
+            ],
+            "warnings": []
+          },
+          "wall_s": 96.4
+        }
+      ],
+      "ue": {
+        "steps_s": {
+          "ue_fetch": 0.032,
+          "ue_import": 1.625
+        },
+        "imported_at": "2026-12-08T14:11:55.694+00:00",
+        "assets": [
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_134236_fd2dda/SM_GrainSack",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_134236_fd2dda/MI_GrainSack",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_134236_fd2dda/T_GrainSack_D",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_134236_fd2dda/T_GrainSack_N",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_134236_fd2dda/T_GrainSack_ORM"
+        ],
+        "mesh": "/Game/ArtFlow/Generated/20261208/mesh_20261208_134236_fd2dda/SM_GrainSack"
+      }
+    },
+    {
+      "id": "s05",
+      "tier": "simple",
+      "asset": "StoneBlock",
+      "anchor": null,
+      "params": {
+        "target_height_m": 0.5,
+        "target_tris": 2500,
+        "collision": "box"
+      },
+      "ok": true,
+      "retries": 0,
+      "first_pass": true,
+      "concept_job": "concept_txt_20261208_134334_d1ce95",
+      "mesh_job": "mesh_20261208_134408_65053e",
+      "seed": 7,
+      "quality": {
+        "iou": 0.776,
+        "tris": 2500,
+        "bbox_m": [
+          0.7275,
+          0.8402,
+          0.5005
+        ],
+        "uv_coverage": 0.6701,
+        "uv_overlap": 0.0,
+        "lod_tris": [
+          2500,
+          1250,
+          624
+        ],
+        "warnings": []
+      },
+      "server_steps_s": {
+        "preflight": 0.263,
+        "comfyui_generate": 33.58,
+        "download_outputs": 0.027,
+        "write_exchange": 0.069,
+        "meshgen_generate": 36.735,
+        "meshgen_download": 0.082,
+        "blender_process": 16.331,
+        "texture_pack": 0.391
+      },
+      "server_s": 87.48,
+      "wall_s": 88.3,
+      "attempts": [
+        {
+          "seed": 7,
+          "concept_job": "concept_txt_20261208_134334_d1ce95",
+          "concept_status": "done",
+          "concept_steps": {
+            "queue_wait": 0.006,
+            "preflight": 0.188,
+            "comfyui_generate": 33.58,
+            "download_outputs": 0.027,
+            "write_exchange": 0.017
+          },
+          "mesh_job": "mesh_20261208_134408_65053e",
+          "mesh_status": "done",
+          "mesh_steps": {
+            "queue_wait": 0.006,
+            "preflight": 0.075,
+            "meshgen_generate": 36.735,
+            "meshgen_download": 0.082,
+            "blender_process": 16.331,
+            "texture_pack": 0.391,
+            "write_exchange": 0.052
+          },
+          "meshgen_note": "hunyuan3d-2mini:hunyuan3d-dit-v2-mini-turbo faces=200000 bg=rembg:0.61s load=23.88s gen=5.09s post=6.01s export=0.03s offload=module peak_alloc=2452MB peak_reserved=2590MB device_used_after=2872MB",
+          "ok": true,
+          "reason": "",
+          "quality": {
+            "iou": 0.776,
+            "tris": 2500,
+            "bbox_m": [
+              0.7275,
+              0.8402,
+              0.5005
+            ],
+            "uv_coverage": 0.6701,
+            "uv_overlap": 0.0,
+            "lod_tris": [
+              2500,
+              1250,
+              624
+            ],
+            "warnings": []
+          },
+          "wall_s": 88.3
+        }
+      ],
+      "ue": {
+        "steps_s": {
+          "ue_fetch": 0.087,
+          "ue_import": 1.611
+        },
+        "imported_at": "2026-12-08T14:11:57.467+00:00",
+        "assets": [
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_134408_65053e/SM_StoneBlock",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_134408_65053e/MI_StoneBlock",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_134408_65053e/T_StoneBlock_D",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_134408_65053e/T_StoneBlock_N",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_134408_65053e/T_StoneBlock_ORM"
+        ],
+        "mesh": "/Game/ArtFlow/Generated/20261208/mesh_20261208_134408_65053e/SM_StoneBlock"
+      }
+    },
+    {
+      "id": "s06",
+      "tier": "simple",
+      "asset": "Anvil",
+      "anchor": null,
+      "params": {
+        "target_height_m": 0.45,
+        "target_tris": 2500,
+        "collision": "convex"
+      },
+      "ok": true,
+      "retries": 0,
+      "first_pass": true,
+      "concept_job": "concept_txt_20261208_134503_b3b0e2",
+      "mesh_job": "mesh_20261208_134537_0a6af8",
+      "seed": 7,
+      "quality": {
+        "iou": 0.537,
+        "tris": 2500,
+        "bbox_m": [
+          0.4222,
+          0.2437,
+          0.4498
+        ],
+        "uv_coverage": 0.4692,
+        "uv_overlap": 0.0,
+        "lod_tris": [
+          2500,
+          1250,
+          624
+        ],
+        "warnings": []
+      },
+      "server_steps_s": {
+        "preflight": 0.238,
+        "comfyui_generate": 32.618,
+        "download_outputs": 0.029,
+        "write_exchange": 0.069,
+        "meshgen_generate": 35.475,
+        "meshgen_download": 0.086,
+        "blender_process": 14.248,
+        "texture_pack": 0.581
+      },
+      "server_s": 83.34,
+      "wall_s": 86.3,
+      "attempts": [
+        {
+          "seed": 7,
+          "concept_job": "concept_txt_20261208_134503_b3b0e2",
+          "concept_status": "done",
+          "concept_steps": {
+            "queue_wait": 0.005,
+            "preflight": 0.167,
+            "comfyui_generate": 32.618,
+            "download_outputs": 0.029,
+            "write_exchange": 0.016
+          },
+          "mesh_job": "mesh_20261208_134537_0a6af8",
+          "mesh_status": "done",
+          "mesh_steps": {
+            "queue_wait": 0.005,
+            "preflight": 0.071,
+            "meshgen_generate": 35.475,
+            "meshgen_download": 0.086,
+            "blender_process": 14.248,
+            "texture_pack": 0.581,
+            "write_exchange": 0.053
+          },
+          "meshgen_note": "hunyuan3d-2mini:hunyuan3d-dit-v2-mini-turbo faces=200000 bg=flood:0.6s load=23.81s gen=5.06s post=4.31s export=0.03s offload=module peak_alloc=2452MB peak_reserved=2590MB device_used_after=2872MB",
+          "ok": true,
+          "reason": "",
+          "quality": {
+            "iou": 0.537,
+            "tris": 2500,
+            "bbox_m": [
+              0.4222,
+              0.2437,
+              0.4498
+            ],
+            "uv_coverage": 0.4692,
+            "uv_overlap": 0.0,
+            "lod_tris": [
+              2500,
+              1250,
+              624
+            ],
+            "warnings": []
+          },
+          "wall_s": 86.3
+        }
+      ],
+      "ue": {
+        "steps_s": {
+          "ue_fetch": 0.028,
+          "ue_import": 1.821
+        },
+        "imported_at": "2026-12-08T14:11:59.413+00:00",
+        "assets": [
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_134537_0a6af8/SM_Anvil",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_134537_0a6af8/MI_Anvil",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_134537_0a6af8/T_Anvil_D",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_134537_0a6af8/T_Anvil_N",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_134537_0a6af8/T_Anvil_ORM"
+        ],
+        "mesh": "/Game/ArtFlow/Generated/20261208/mesh_20261208_134537_0a6af8/SM_Anvil"
+      }
+    },
+    {
+      "id": "s07",
+      "tier": "simple",
+      "asset": "Milestone",
+      "anchor": null,
+      "params": {
+        "target_height_m": 0.8,
+        "target_tris": 2500,
+        "collision": "box"
+      },
+      "ok": true,
+      "retries": 0,
+      "first_pass": true,
+      "concept_job": "concept_txt_20261208_134629_6bd2c3",
+      "mesh_job": "mesh_20261208_134703_e73f45",
+      "seed": 7,
+      "quality": {
+        "iou": 0.834,
+        "tris": 2500,
+        "bbox_m": [
+          0.4937,
+          0.3773,
+          0.8002
+        ],
+        "uv_coverage": 0.6978,
+        "uv_overlap": 0.0,
+        "lod_tris": [
+          2500,
+          1250,
+          624
+        ],
+        "warnings": []
+      },
+      "server_steps_s": {
+        "preflight": 0.25,
+        "comfyui_generate": 33.387,
+        "download_outputs": 0.027,
+        "write_exchange": 0.07,
+        "meshgen_generate": 32.652,
+        "meshgen_download": 0.084,
+        "blender_process": 14.284,
+        "texture_pack": 0.513
+      },
+      "server_s": 81.27,
+      "wall_s": 82.3,
+      "attempts": [
+        {
+          "seed": 7,
+          "concept_job": "concept_txt_20261208_134629_6bd2c3",
+          "concept_status": "done",
+          "concept_steps": {
+            "queue_wait": 0.005,
+            "preflight": 0.18,
+            "comfyui_generate": 33.387,
+            "download_outputs": 0.027,
+            "write_exchange": 0.017
+          },
+          "mesh_job": "mesh_20261208_134703_e73f45",
+          "mesh_status": "done",
+          "mesh_steps": {
+            "queue_wait": 0.006,
+            "preflight": 0.07,
+            "meshgen_generate": 32.652,
+            "meshgen_download": 0.084,
+            "blender_process": 14.284,
+            "texture_pack": 0.513,
+            "write_exchange": 0.053
+          },
+          "meshgen_note": "hunyuan3d-2mini:hunyuan3d-dit-v2-mini-turbo faces=200000 bg=rembg:0.72s load=23.06s gen=4.87s post=3.17s export=0.03s offload=module peak_alloc=2452MB peak_reserved=2590MB device_used_after=2852MB",
+          "ok": true,
+          "reason": "",
+          "quality": {
+            "iou": 0.834,
+            "tris": 2500,
+            "bbox_m": [
+              0.4937,
+              0.3773,
+              0.8002
+            ],
+            "uv_coverage": 0.6978,
+            "uv_overlap": 0.0,
+            "lod_tris": [
+              2500,
+              1250,
+              624
+            ],
+            "warnings": []
+          },
+          "wall_s": 82.3
+        }
+      ],
+      "ue": {
+        "steps_s": {
+          "ue_fetch": 0.067,
+          "ue_import": 1.587
+        },
+        "imported_at": "2026-12-08T14:12:01.117+00:00",
+        "assets": [
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_134703_e73f45/SM_Milestone",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_134703_e73f45/MI_Milestone",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_134703_e73f45/T_Milestone_D",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_134703_e73f45/T_Milestone_N",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_134703_e73f45/T_Milestone_ORM"
+        ],
+        "mesh": "/Game/ArtFlow/Generated/20261208/mesh_20261208_134703_e73f45/SM_Milestone"
+      }
+    }
+  ],
+  "ended_at": "2026-12-08T14:22:49.912705+00:00",
+  "superseded": [
+    {
+      "id": "c02",
+      "tier": "complex",
+      "asset": "CartWheel",
+      "anchor": null,
+      "params": {
+        "target_height_m": 1.0,
+        "target_tris": 6000,
+        "collision": "decomp",
+        "max_hulls": 12
+      },
+      "ok": true,
+      "retries": 0,
+      "first_pass": true,
+      "concept_job": "concept_txt_20261208_140159_5c9e2f",
+      "mesh_job": "mesh_20261208_140231_afc01a",
+      "seed": 7,
+      "quality": {
+        "iou": 0.716,
+        "tris": 6000,
+        "bbox_m": [
+          0.9298,
+          0.2952,
+          1.0004
+        ],
+        "uv_coverage": 0.346,
+        "uv_overlap": 0.0001,
+        "lod_tris": [
+          6000,
+          3000,
+          1500
+        ],
+        "warnings": []
+      },
+      "server_steps_s": {
+        "preflight": 0.289,
+        "comfyui_generate": 31.499,
+        "download_outputs": 0.026,
+        "write_exchange": 0.074,
+        "meshgen_generate": 32.637,
+        "meshgen_download": 0.1,
+        "blender_process": 60.916,
+        "texture_pack": 0.674
+      },
+      "server_s": 126.21,
+      "wall_s": 128.5,
+      "attempts": [
+        {
+          "seed": 7,
+          "concept_job": "concept_txt_20261208_140159_5c9e2f",
+          "concept_status": "done",
+          "concept_steps": {
+            "queue_wait": 0.006,
+            "preflight": 0.217,
+            "comfyui_generate": 31.499,
+            "download_outputs": 0.026,
+            "write_exchange": 0.015
+          },
+          "mesh_job": "mesh_20261208_140231_afc01a",
+          "mesh_status": "done",
+          "mesh_steps": {
+            "queue_wait": 0.01,
+            "preflight": 0.072,
+            "meshgen_generate": 32.637,
+            "meshgen_download": 0.1,
+            "blender_process": 60.916,
+            "texture_pack": 0.674,
+            "write_exchange": 0.059
+          },
+          "meshgen_note": "hunyuan3d-2mini:hunyuan3d-dit-v2-mini-turbo faces=200000 bg=rembg:0.64s load=23.37s gen=4.97s post=2.92s export=0.04s offload=module peak_alloc=2452MB peak_reserved=2590MB device_used_after=2852MB",
+          "ok": true,
+          "reason": "",
+          "quality": {
+            "iou": 0.716,
+            "tris": 6000,
+            "bbox_m": [
+              0.9298,
+              0.2952,
+              1.0004
+            ],
+            "uv_coverage": 0.346,
+            "uv_overlap": 0.0001,
+            "lod_tris": [
+              6000,
+              3000,
+              1500
+            ],
+            "warnings": []
+          },
+          "wall_s": 128.5
+        }
+      ],
+      "ue": {
+        "steps_s": {
+          "ue_fetch": 0.333,
+          "ue_import": 1.951
+        },
+        "imported_at": "2026-12-08T14:11:28.001+00:00",
+        "assets": [
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_140231_afc01a/SM_CartWheel",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_140231_afc01a/MI_CartWheel",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_140231_afc01a/T_CartWheel_D",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_140231_afc01a/T_CartWheel_N",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_140231_afc01a/T_CartWheel_ORM"
+        ],
+        "mesh": "/Game/ArtFlow/Generated/20261208/mesh_20261208_140231_afc01a/SM_CartWheel"
+      },
+      "superseded_at": "2026-12-08T14:14:45.808954+00:00",
+      "reason": "基准参数违反 P1 预算（小件 3000 面 / 凸包 ≤ 8 块），改 props_20.yaml 后重跑"
+    },
+    {
+      "id": "c03",
+      "tier": "complex",
+      "asset": "Bookshelf",
+      "anchor": null,
+      "params": {
+        "target_height_m": 1.8,
+        "target_tris": 6000,
+        "collision": "decomp",
+        "max_hulls": 10
+      },
+      "ok": true,
+      "retries": 0,
+      "first_pass": true,
+      "concept_job": "concept_txt_20261208_140408_a0883c",
+      "mesh_job": "mesh_20261208_140440_9e0209",
+      "seed": 7,
+      "quality": {
+        "iou": 0.891,
+        "tris": 6000,
+        "bbox_m": [
+          1.0148,
+          0.3974,
+          1.7999
+        ],
+        "uv_coverage": 0.64,
+        "uv_overlap": 0.0,
+        "lod_tris": [
+          6000,
+          3000,
+          1500
+        ],
+        "warnings": []
+      },
+      "server_steps_s": {
+        "preflight": 0.31,
+        "comfyui_generate": 30.613,
+        "download_outputs": 0.027,
+        "write_exchange": 0.071,
+        "meshgen_generate": 34.57,
+        "meshgen_download": 0.083,
+        "blender_process": 32.551,
+        "texture_pack": 0.589
+      },
+      "server_s": 98.81,
+      "wall_s": 100.3,
+      "attempts": [
+        {
+          "seed": 7,
+          "concept_job": "concept_txt_20261208_140408_a0883c",
+          "concept_status": "done",
+          "concept_steps": {
+            "queue_wait": 0.005,
+            "preflight": 0.234,
+            "comfyui_generate": 30.613,
+            "download_outputs": 0.027,
+            "write_exchange": 0.013
+          },
+          "mesh_job": "mesh_20261208_140440_9e0209",
+          "mesh_status": "done",
+          "mesh_steps": {
+            "queue_wait": 0.004,
+            "preflight": 0.076,
+            "meshgen_generate": 34.57,
+            "meshgen_download": 0.083,
+            "blender_process": 32.551,
+            "texture_pack": 0.589,
+            "write_exchange": 0.058
+          },
+          "meshgen_note": "hunyuan3d-2mini:hunyuan3d-dit-v2-mini-turbo faces=200000 bg=rembg:0.74s load=22.48s gen=5.18s post=5.12s export=0.03s offload=module peak_alloc=2452MB peak_reserved=2590MB device_used_after=2852MB",
+          "ok": true,
+          "reason": "",
+          "quality": {
+            "iou": 0.891,
+            "tris": 6000,
+            "bbox_m": [
+              1.0148,
+              0.3974,
+              1.7999
+            ],
+            "uv_coverage": 0.64,
+            "uv_overlap": 0.0,
+            "lod_tris": [
+              6000,
+              3000,
+              1500
+            ],
+            "warnings": []
+          },
+          "wall_s": 100.3
+        }
+      ],
+      "ue": {
+        "steps_s": {
+          "ue_fetch": 0.028,
+          "ue_import": 1.773
+        },
+        "imported_at": "2026-12-08T14:11:29.882+00:00",
+        "assets": [
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_140440_9e0209/SM_Bookshelf",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_140440_9e0209/MI_Bookshelf",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_140440_9e0209/T_Bookshelf_D",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_140440_9e0209/T_Bookshelf_N",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_140440_9e0209/T_Bookshelf_ORM"
+        ],
+        "mesh": "/Game/ArtFlow/Generated/20261208/mesh_20261208_140440_9e0209/SM_Bookshelf"
+      },
+      "superseded_at": "2026-12-08T14:14:45.808954+00:00",
+      "reason": "基准参数违反 P1 预算（小件 3000 面 / 凸包 ≤ 8 块），改 props_20.yaml 后重跑"
+    },
+    {
+      "id": "c04",
+      "tier": "complex",
+      "asset": "WeaponRack",
+      "anchor": null,
+      "params": {
+        "target_height_m": 1.6,
+        "target_tris": 8000,
+        "collision": "decomp",
+        "max_hulls": 10
+      },
+      "ok": true,
+      "retries": 0,
+      "first_pass": true,
+      "concept_job": "concept_txt_20261208_140548_f02e5e",
+      "mesh_job": "mesh_20261208_140620_6de8d0",
+      "seed": 7,
+      "quality": {
+        "iou": 0.677,
+        "tris": 7998,
+        "bbox_m": [
+          1.3905,
+          0.698,
+          1.6007
+        ],
+        "uv_coverage": 0.4087,
+        "uv_overlap": 0.0,
+        "lod_tris": [
+          7998,
+          3998,
+          1998
+        ],
+        "warnings": []
+      },
+      "server_steps_s": {
+        "preflight": 0.269,
+        "comfyui_generate": 31.377,
+        "download_outputs": 0.031,
+        "write_exchange": 0.071,
+        "meshgen_generate": 34.621,
+        "meshgen_download": 0.079,
+        "blender_process": 28.436,
+        "texture_pack": 0.579
+      },
+      "server_s": 95.46,
+      "wall_s": 96.3,
+      "attempts": [
+        {
+          "seed": 7,
+          "concept_job": "concept_txt_20261208_140548_f02e5e",
+          "concept_status": "done",
+          "concept_steps": {
+            "queue_wait": 0.006,
+            "preflight": 0.199,
+            "comfyui_generate": 31.377,
+            "download_outputs": 0.031,
+            "write_exchange": 0.016
+          },
+          "mesh_job": "mesh_20261208_140620_6de8d0",
+          "mesh_status": "done",
+          "mesh_steps": {
+            "queue_wait": 0.005,
+            "preflight": 0.07,
+            "meshgen_generate": 34.621,
+            "meshgen_download": 0.079,
+            "blender_process": 28.436,
+            "texture_pack": 0.579,
+            "write_exchange": 0.055
+          },
+          "meshgen_note": "hunyuan3d-2mini:hunyuan3d-dit-v2-mini-turbo faces=200000 bg=rembg:0.64s load=22.05s gen=4.9s post=5.33s export=0.03s offload=module peak_alloc=2452MB peak_reserved=2590MB device_used_after=2852MB",
+          "ok": true,
+          "reason": "",
+          "quality": {
+            "iou": 0.677,
+            "tris": 7998,
+            "bbox_m": [
+              1.3905,
+              0.698,
+              1.6007
+            ],
+            "uv_coverage": 0.4087,
+            "uv_overlap": 0.0,
+            "lod_tris": [
+              7998,
+              3998,
+              1998
+            ],
+            "warnings": []
+          },
+          "wall_s": 96.3
+        }
+      ],
+      "ue": {
+        "steps_s": {
+          "ue_fetch": 0.069,
+          "ue_import": 1.915
+        },
+        "imported_at": "2026-12-08T14:11:31.943+00:00",
+        "assets": [
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_140620_6de8d0/SM_WeaponRack",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_140620_6de8d0/MI_WeaponRack",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_140620_6de8d0/T_WeaponRack_D",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_140620_6de8d0/T_WeaponRack_N",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_140620_6de8d0/T_WeaponRack_ORM"
+        ],
+        "mesh": "/Game/ArtFlow/Generated/20261208/mesh_20261208_140620_6de8d0/SM_WeaponRack"
+      },
+      "superseded_at": "2026-12-08T14:14:45.808954+00:00",
+      "reason": "基准参数违反 P1 预算（小件 3000 面 / 凸包 ≤ 8 块），改 props_20.yaml 后重跑"
+    },
+    {
+      "id": "m03",
+      "tier": "medium",
+      "asset": "OilLantern",
+      "anchor": null,
+      "params": {
+        "target_height_m": 0.4,
+        "target_tris": 5000,
+        "collision": "convex"
+      },
+      "ok": true,
+      "retries": 0,
+      "first_pass": true,
+      "concept_job": "concept_txt_20261208_135052_bc27bc",
+      "mesh_job": "mesh_20261208_135124_196a45",
+      "seed": 7,
+      "quality": {
+        "iou": 0.875,
+        "tris": 5000,
+        "bbox_m": [
+          0.2145,
+          0.2005,
+          0.3999
+        ],
+        "uv_coverage": 0.3273,
+        "uv_overlap": 0.0008,
+        "lod_tris": [
+          5000,
+          2500,
+          1250
+        ],
+        "warnings": []
+      },
+      "server_steps_s": {
+        "preflight": 0.282,
+        "comfyui_generate": 30.472,
+        "download_outputs": 0.026,
+        "write_exchange": 0.07,
+        "meshgen_generate": 32.567,
+        "meshgen_download": 0.078,
+        "blender_process": 14.221,
+        "texture_pack": 0.752
+      },
+      "server_s": 78.47,
+      "wall_s": 80.3,
+      "attempts": [
+        {
+          "seed": 7,
+          "concept_job": "concept_txt_20261208_135052_bc27bc",
+          "concept_status": "done",
+          "concept_steps": {
+            "queue_wait": 0.006,
+            "preflight": 0.205,
+            "comfyui_generate": 30.472,
+            "download_outputs": 0.026,
+            "write_exchange": 0.014
+          },
+          "mesh_job": "mesh_20261208_135124_196a45",
+          "mesh_status": "done",
+          "mesh_steps": {
+            "queue_wait": 0.004,
+            "preflight": 0.077,
+            "meshgen_generate": 32.567,
+            "meshgen_download": 0.078,
+            "blender_process": 14.221,
+            "texture_pack": 0.752,
+            "write_exchange": 0.056
+          },
+          "meshgen_note": "hunyuan3d-2mini:hunyuan3d-dit-v2-mini-turbo faces=200000 bg=rembg:0.61s load=22.55s gen=4.8s post=3.81s export=0.03s offload=module peak_alloc=2452MB peak_reserved=2590MB device_used_after=2852MB",
+          "ok": true,
+          "reason": "",
+          "quality": {
+            "iou": 0.875,
+            "tris": 5000,
+            "bbox_m": [
+              0.2145,
+              0.2005,
+              0.3999
+            ],
+            "uv_coverage": 0.3273,
+            "uv_overlap": 0.0008,
+            "lod_tris": [
+              5000,
+              2500,
+              1250
+            ],
+            "warnings": []
+          },
+          "wall_s": 80.3
+        }
+      ],
+      "ue": {
+        "steps_s": {
+          "ue_fetch": 0.022,
+          "ue_import": 1.672
+        },
+        "imported_at": "2026-12-08T14:11:41.509+00:00",
+        "assets": [
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_135124_196a45/SM_OilLantern",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_135124_196a45/MI_OilLantern",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_135124_196a45/T_OilLantern_D",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_135124_196a45/T_OilLantern_N",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_135124_196a45/T_OilLantern_ORM"
+        ],
+        "mesh": "/Game/ArtFlow/Generated/20261208/mesh_20261208_135124_196a45/SM_OilLantern"
+      },
+      "superseded_at": "2026-12-08T14:14:45.808954+00:00",
+      "reason": "基准参数违反 P1 预算（小件 3000 面 / 凸包 ≤ 8 块），改 props_20.yaml 后重跑"
+    },
+    {
+      "id": "m06",
+      "tier": "medium",
+      "asset": "TavernStool",
+      "anchor": null,
+      "params": {
+        "target_height_m": 0.5,
+        "target_tris": 5000,
+        "collision": "convex"
+      },
+      "ok": true,
+      "retries": 0,
+      "first_pass": true,
+      "concept_job": "concept_txt_20261208_135501_1f33b1",
+      "mesh_job": "mesh_20261208_135533_978619",
+      "seed": 7,
+      "quality": {
+        "iou": 0.507,
+        "tris": 5000,
+        "bbox_m": [
+          0.3338,
+          0.3293,
+          0.5003
+        ],
+        "uv_coverage": 0.4345,
+        "uv_overlap": 0.0,
+        "lod_tris": [
+          5000,
+          2500,
+          1250
+        ],
+        "warnings": []
+      },
+      "server_steps_s": {
+        "preflight": 0.307,
+        "comfyui_generate": 31.389,
+        "download_outputs": 0.027,
+        "write_exchange": 0.073,
+        "meshgen_generate": 32.843,
+        "meshgen_download": 0.077,
+        "blender_process": 14.329,
+        "texture_pack": 0.545
+      },
+      "server_s": 79.59,
+      "wall_s": 80.3,
+      "attempts": [
+        {
+          "seed": 7,
+          "concept_job": "concept_txt_20261208_135501_1f33b1",
+          "concept_status": "done",
+          "concept_steps": {
+            "queue_wait": 0.006,
+            "preflight": 0.237,
+            "comfyui_generate": 31.389,
+            "download_outputs": 0.027,
+            "write_exchange": 0.021
+          },
+          "mesh_job": "mesh_20261208_135533_978619",
+          "mesh_status": "done",
+          "mesh_steps": {
+            "queue_wait": 0.005,
+            "preflight": 0.07,
+            "meshgen_generate": 32.843,
+            "meshgen_download": 0.077,
+            "blender_process": 14.329,
+            "texture_pack": 0.545,
+            "write_exchange": 0.052
+          },
+          "meshgen_note": "hunyuan3d-2mini:hunyuan3d-dit-v2-mini-turbo faces=200000 bg=rembg:0.59s load=22.75s gen=4.89s post=3.99s export=0.03s offload=module peak_alloc=2452MB peak_reserved=2590MB device_used_after=2852MB",
+          "ok": true,
+          "reason": "",
+          "quality": {
+            "iou": 0.507,
+            "tris": 5000,
+            "bbox_m": [
+              0.3338,
+              0.3293,
+              0.5003
+            ],
+            "uv_coverage": 0.4345,
+            "uv_overlap": 0.0,
+            "lod_tris": [
+              5000,
+              2500,
+              1250
+            ],
+            "warnings": []
+          },
+          "wall_s": 80.3
+        }
+      ],
+      "ue": {
+        "steps_s": {
+          "ue_fetch": 0.071,
+          "ue_import": 1.727
+        },
+        "imported_at": "2026-12-08T14:11:47.038+00:00",
+        "assets": [
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_135533_978619/SM_TavernStool",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_135533_978619/MI_TavernStool",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_135533_978619/T_TavernStool_D",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_135533_978619/T_TavernStool_N",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_135533_978619/T_TavernStool_ORM"
+        ],
+        "mesh": "/Game/ArtFlow/Generated/20261208/mesh_20261208_135533_978619/SM_TavernStool"
+      },
+      "superseded_at": "2026-12-08T14:14:45.808954+00:00",
+      "reason": "基准参数违反 P1 预算（小件 3000 面 / 凸包 ≤ 8 块），改 props_20.yaml 后重跑"
+    }
+  ]
+}

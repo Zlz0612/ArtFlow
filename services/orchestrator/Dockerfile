@@ -3,7 +3,11 @@ ARG BASE_IMAGE=python:3.12.8-slim-bookworm
 FROM ${BASE_IMAGE}
 
 ARG PIP_INDEX_URL=https://pypi.org/simple
+ARG APT_MIRROR=
 ENV PIP_NO_CACHE_DIR=1 PIP_INDEX_URL=${PIP_INDEX_URL} PYTHONUNBUFFERED=1
+
+# P7 report.py 用 matplotlib 画图，图里有中文：装一个小的中文字体（文泉驿微米黑，约 5MB）
+RUN if [ -n "$APT_MIRROR" ]; then       sed -i "s#deb.debian.org#${APT_MIRROR}#g" /etc/apt/sources.list.d/debian.sources;     fi  && apt-get update  && apt-get install -y --no-install-recommends fonts-wqy-microhei  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /srv
 COPY requirements.txt .

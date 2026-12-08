@@ -1,0 +1,83 @@
+# P7 基准集：20 个道具，按几何难度分三档（不是按题材分）。
+#
+#   simple  单体、以凸形为主、没有开孔          2500 面，box / convex 碰撞
+#   medium  有凹陷、附件或不规则轮廓            5000 面（最长边 ≤ 60 cm 的小件 3000 面），convex 碰撞（宝箱这类方正的用 box）
+#   complex 有开孔、细长部件或多部件            5000–8000 面，decomp（CoACD 凸分解，≤ 8 块）碰撞
+#
+# 参数必须落在 P1 规范的预算内（validation/config/default_rules.yaml），否则导入后的检查会报错：
+#   最长边 ≤ 60 cm 自动归为 prop_small，三角面上限 3000；其余 prop_medium 上限 10000；凸包碰撞最多 8 块。
+#   第一轮（p7_20261208_office）里 m03 / m06 写了 5000 面、c02–c04 写了 10–12 块凸包，违反了这两条，已改正并重跑。
+#
+# 带 anchor: p3 的三条（AmmoCrate / TreeStump / SlatChair）和 P3 验收的 prompt、参数完全一致，
+# 用来和 benchmarks/results/p3/ 的数据交叉核对：同一台机器上两次的耗时应该接近。
+#
+# 用法（容器内）：python -m app.bench run --set /benchmarks/props_20.yaml [--tier simple] [--only s01,c02]
+# 一般不直接调用，用 scripts/Run-ArtFlow.ps1 -Mode Bench。
+
+version: 1
+
+# 每条 prompt 后面都接这一段：白底、居中、完整入画，图生 3D 才好抠图、投影
+style_suffix: ", game prop, single object, centered, whole object in view, three-quarter front view, plain white background, soft even studio lighting, no cast shadow"
+
+defaults:
+  seed: 7               # 固定 seed，重跑可复现；重试时按 seed + 1000 × 第几次 换种子
+  lods: [0.5, 0.25]     # LOD1 / LOD2 相对 LOD0 的面数比例
+  texture_size: 1024
+
+retry:
+  max_retries: 2        # 每个道具最多重试 2 次（不含第一次）
+  min_iou: 0.40         # 概念图投影 IoU 低于它视为「模型和概念图对不上」，换 seed 重出概念图再出模
+                        # P3 的 SlatChair 是 0.43，算通过但有告警
+
+# 人工基线还没测时，report.py 用这里的值，并在指标页上标明「基线为估计值」。
+# 180 分钟是简历草稿里的「约 3 小时」，是目标值，不是测量值；三档暂时用同一个数，不臆造档位差异。
+baseline_estimate:
+  source: "简历草稿中的目标值「约 3 小时」，未经测量"
+  minutes: {simple: 180, medium: 180, complex: 180}
+
+props:
+  # ---------------------------------------------------------------- simple
+  - {id: s01, tier: simple, asset: AmmoCrate, anchor: p3, target_height_m: 0.6, target_tris: 2500, collision: box,
+     prompt: "a sci-fi metal ammo crate with panels, bolts and side handles"}
+  - {id: s02, tier: simple, asset: WoodenBarrel, target_height_m: 0.9, target_tris: 2500, collision: convex,
+     prompt: "a wooden barrel with dark iron hoops"}
+  - {id: s03, tier: simple, asset: ClayJar, target_height_m: 0.5, target_tris: 2500, collision: convex,
+     prompt: "a round terracotta storage jar with a short narrow neck"}
+  - {id: s04, tier: simple, asset: GrainSack, target_height_m: 0.6, target_tris: 2500, collision: convex,
+     prompt: "a tied burlap grain sack, slightly slumped, coarse fabric"}
+  - {id: s05, tier: simple, asset: StoneBlock, target_height_m: 0.5, target_tris: 2500, collision: box,
+     prompt: "a rough-cut rectangular granite block with chipped edges"}
+  - {id: s06, tier: simple, asset: Anvil, target_height_m: 0.45, target_tris: 2500, collision: convex,
+     prompt: "a blacksmith iron anvil with a horn, standing on a flat base"}
+  - {id: s07, tier: simple, asset: Milestone, target_height_m: 0.8, target_tris: 2500, collision: box,
+     prompt: "a weathered stone milestone marker with a rounded top and carved numbers"}
+
+  # ---------------------------------------------------------------- medium
+  - {id: m01, tier: medium, asset: TreeStump, anchor: p3, target_height_m: 0.7, target_tris: 5000, collision: convex,
+     prompt: "an old tree stump with exposed gnarled roots and patches of moss"}
+  - {id: m02, tier: medium, asset: TreasureChest, target_height_m: 0.6, target_tris: 5000, collision: box,
+     prompt: "a closed wooden treasure chest with curved lid, iron bands and a front lock"}
+  - {id: m03, tier: medium, asset: OilLantern, target_height_m: 0.4, target_tris: 3000, collision: convex,
+     prompt: "an iron oil lantern with glass panes and a ring handle on top"}
+  - {id: m04, tier: medium, asset: MossyBoulder, target_height_m: 1.0, target_tris: 5000, collision: convex,
+     prompt: "a large cracked boulder with patches of green moss"}
+  - {id: m05, tier: medium, asset: Cauldron, target_height_m: 0.6, target_tris: 5000, collision: convex,
+     prompt: "a cast iron witch cauldron on three short legs, empty"}
+  - {id: m06, tier: medium, asset: TavernStool, target_height_m: 0.5, target_tris: 3000, collision: convex,
+     prompt: "a round wooden tavern stool with three thick splayed legs"}
+  - {id: m07, tier: medium, asset: WaterTrough, target_height_m: 0.5, target_tris: 5000, collision: convex,
+     prompt: "a long wooden water trough made of planks, resting on two supports"}
+
+  # ---------------------------------------------------------------- complex
+  - {id: c01, tier: complex, asset: SlatChair, anchor: p3, target_height_m: 1.0, target_tris: 5000, collision: decomp, max_hulls: 8,
+     prompt: "a simple wooden chair with an open slatted backrest and four thin legs"}
+  - {id: c02, tier: complex, asset: CartWheel, target_height_m: 1.0, target_tris: 6000, collision: decomp, max_hulls: 8,
+     prompt: "a wooden cart wheel with twelve spokes and an iron rim, standing upright"}
+  - {id: c03, tier: complex, asset: Bookshelf, target_height_m: 1.8, target_tris: 6000, collision: decomp, max_hulls: 8,
+     prompt: "an open wooden bookshelf with three shelves holding a few books"}
+  - {id: c04, tier: complex, asset: WeaponRack, target_height_m: 1.6, target_tris: 8000, collision: decomp, max_hulls: 8,
+     prompt: "a wooden weapon rack holding two swords and a spear"}
+  - {id: c05, tier: complex, asset: Signpost, target_height_m: 2.0, target_tris: 5000, collision: decomp, max_hulls: 8,
+     prompt: "a wooden signpost with three pointed directional boards on a single pole"}
+  - {id: c06, tier: complex, asset: StreetLamp, target_height_m: 2.5, target_tris: 6000, collision: decomp, max_hulls: 8,
+     prompt: "a wrought iron street lamp post with a lantern at the top and a decorative base"}

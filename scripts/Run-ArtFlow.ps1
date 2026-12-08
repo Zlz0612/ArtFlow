@@ -27,6 +27,13 @@
                                 结果 Saved/ArtFlow/p5_selftest.json
                       -Phase P6 需求单入库：批量出图 → 审核通过 → 后台拉取器自动入库 → 校验，
                                 结果 Saved/ArtFlow/p6_selftest.json
+  -Mode Bench         P7 基准：按 benchmarks/props_20.yaml 逐个道具跑「概念图 → 出模 → Blender」，记录每步耗时和重试；
+                      加 -WithUE 再在已打开的编辑器里逐个导入、建 MI、跑规范检查并回报 ue_* 耗时；
+                      最后导出 timings.csv / manual_fix.csv，结果拷到 benchmarks/results/p7/<RunId>/。
+                      -Tier simple,medium  -Only s01,c02  只跑一部分；-RunId 指定 / 续用一轮的 ID；-Resume 跳过已成功的道具；
+                      -Resume 加 -Only 时重跑这几个（即使已成功），必须给 -RerunReason，旧结果留在 superseded 里；
+                      -SkipRun 不再出图，只做 UE 导入和导出（服务端跑完后单独补 UE 导入时用）
+  -Mode Report        读 benchmarks/results/p7/ 下所有轮次 + 人工基线，生成 docs/metrics.md 和 docs/img/metrics_*.png
   -Mode Stop          停止服务（保留数据卷）
   -Mode Logs          查看服务日志
   -Mode ExportModels  把模型卷打包成 tar（拷到另一台机器用）；-Archive 指定路径
@@ -42,15 +49,22 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet('Doctor', 'Build', 'Models', 'Run', 'Smoke', 'UETest', 'Stop', 'Logs', 'ExportModels', 'ImportModels',
-                 'DifyUp', 'DifyDown', 'DifyClean', 'DifyLogs')]
+    [ValidateSet('Doctor', 'Build', 'Models', 'Run', 'Smoke', 'UETest', 'Bench', 'Report', 'Stop', 'Logs',
+                 'ExportModels', 'ImportModels', 'DifyUp', 'DifyDown', 'DifyClean', 'DifyLogs')]
     [string]$Mode,
     [switch]$WithUE,
     [switch]$Quick,
     [switch]$Force,
     [ValidateSet('P1', 'P2', 'P3', 'P4', 'P5', 'P6')]
     [string]$Phase = 'P1',
-    [string]$Archive
+    [string]$Archive,
+    # P7 基准
+    [string]$Tier = '',
+    [string]$Only = '',
+    [string]$RunId = '',
+    [switch]$Resume,
+    [string]$RerunReason = '',
+    [switch]$SkipRun
 )
 
 $ErrorActionPreference = 'Stop'
@@ -327,6 +341,13 @@ function Invoke-Smoke {
     $t = Invoke-Compose $rt @('exec', '-T', 'orchestrator', 'pytest') -Capture
     $tLine = @($t.Out -split "`n" | Where-Object { $_ -match '(passed|failed|error)' }) | Select-Object -Last 1
     Add-Result 'orchestrator 单元测试' ($t.Code -eq 0) "$tLine"
+
+    # P7 report.py：合成数据覆盖「有基线 / 无基线 / 人工修整缺失 / 冷启动 / 重试」，用 orchestrator 镜像一次性跑
+    $rp = Invoke-Compose $rt @('run', '--rm', '--no-deps', '-T', '-v', "${RepoRoot}:/repo:ro", '-e', 'PYTHONDONTWRITEBYTECODE=1',
+        '--entrypoint', 'python', 'orchestrator', '-m', 'pytest', '/repo/benchmarks/test_report.py', '-q',
+        '-p', 'no:cacheprovider', '-W', 'ignore::UserWarning') -Capture
+    $rpLine = @($rp.Out -split "`n" | Where-Object { $_ -match '(passed|failed|error)' }) | Select-Object -Last 1
+    Add-Result 'P7 report.py 单元测试' ($rp.Code -eq 0) "$rpLine"
 
     # UE 侧 Python 的纯逻辑单元测试（规则引擎、配置、报告），unreal 模块用 mock 顶替，在容器里跑
     $pyImage = "$(Get-Cfg $rt.Cfg 'DOCKER_REGISTRY_PREFIX' '')python:3.12.8-slim-bookworm"
@@ -642,6 +663,92 @@ function Invoke-DifyClean {
     Write-Ok 'Dify 已停止，数据卷已删除（镜像保留；要删镜像用 docker image prune）'
 }
 
+# ---------------------------------------------------------------- P7 基准与报告
+function Invoke-Bench {
+    $rt = Initialize-Runtime
+    $port = Get-Cfg $rt.Cfg 'ORCHESTRATOR_PORT' '8765'
+    try { $h = Invoke-RestMethod "http://127.0.0.1:$port/health" -TimeoutSec 5 }
+    catch { throw "orchestrator 不可达（http://127.0.0.1:$port），先运行 -Mode Run" }
+    if ([version]$h.version -lt [version]'0.7.0') { throw "orchestrator 版本 $($h.version) 太旧，没有基准接口：先 -Mode Build 再 -Mode Run" }
+    if (-not $RunId) { $script:RunId = "p7_$(Get-Date -Format 'yyyyMMdd_HHmm')_$($rt.Machine)" }
+    $src = Join-Path $rt.Exchange "bench\$RunId"
+    $dst = Join-Path $RepoRoot "benchmarks\results\p7\$RunId"
+    Write-Step "基准 $RunId  （交换目录 $src → 仓库 $dst）"
+
+    if (-not $SkipRun) {
+        $a = @('exec', '-T', 'orchestrator', 'python', '-m', 'app.bench', 'run', '--run-id', $RunId)
+        if ($Tier)   { $a += @('--tier', $Tier) }
+        if ($Only)   { $a += @('--only', $Only) }
+        if ($Resume) { $a += '--resume' }
+        if ($RerunReason) { $a += @('--rerun-reason', $RerunReason) }
+        Write-Note '逐个道具出概念图 → 出模 → Blender；每个道具约 1.5–2 分钟，20 个约 40–60 分钟。中断后加 -Resume -RunId 同一个 ID 续跑'
+        $r = Invoke-Compose $rt $a
+        if ($r.Code -eq 2) { throw '没有选中任何道具，检查 -Tier / -Only' }
+        if ($r.Code -ne 0) { Write-Bad '有道具在重试后仍失败（见上方 attempt 行），继续导入成功的那些' }
+        else { Write-Ok '服务端全部道具完成' }
+    }
+
+    if ($WithUE) {
+        $ue = Find-UERoot $rt.Cfg
+        if (-not $ue) { throw '未找到 UE 5.8' }
+        $env:UE_ROOT = $ue
+        $py = Join-Path $ue 'Engine\Binaries\ThirdParty\Python3\Win64\python.exe'
+        $exec = Join-Path $RepoRoot 'scripts\ue_exec.py'
+        $status = Join-Path $RepoRoot 'ue\ArtFlowDemo\Saved\ArtFlow\bench_import.json'
+        if (Test-Path $status) { Remove-Item $status -Force }
+        $code = 'import importlib, artflow.client as a, artflow.importers.generated as b, artflow.materials.masters as c, ' +
+                'artflow.importers.mesh as d, artflow.autoimport as e, artflow.bench as t' + "`n" +
+                'for m in (a, b, c, d, e, t): importlib.reload(m)' + "`n" + "t.start('$RunId')"
+        Write-Step 'UE 侧：逐个导入 → 建 MI → 规范检查 → 回报 ue_* 耗时（编辑器保持可操作）'
+        $r = Invoke-Native $py @($exec, '-c', $code)
+        if ($r.Code -ne 0) { throw '发起 UE 导入失败（编辑器没开或 Python Remote Execution 未启用）' }
+        $deadline = (Get-Date).AddMinutes(30)
+        $j = $null
+        while ((Get-Date) -lt $deadline) {
+            Start-Sleep -Seconds 5
+            if (Test-Path $status) {
+                $j = Get-Content $status -Raw -Encoding UTF8 | ConvertFrom-Json
+                if ($j.status -eq 'finished') { break }
+            }
+        }
+        if (-not $j -or $j.status -ne 'finished') { Write-Bad "UE 导入等待超时，状态文件：$status" }
+        else {
+            foreach ($x in $j.results) {
+                $c = $x.validation_counts
+                $msg = "$($x.id) $($x.asset)  导入 $($x.steps_s.ue_import)s  LOD $($x.lod_tris -join '/')  检查 E$($c.error)/W$($c.warning)"
+                if ($x.ok) { Write-Ok $msg } else { Write-Bad "$($x.id) $($x.asset)  $($x.error)" }
+            }
+        }
+    } else {
+        Write-Note '没加 -WithUE：跳过 UE 导入。之后可以 -Mode Bench -SkipRun -WithUE -RunId 同一个 ID 补上'
+    }
+
+    # 作者在仓库里填过的 manual_fix.csv 先放回交换目录，export 合并时保留这些内容
+    $mf = Join-Path $dst 'manual_fix.csv'
+    if (Test-Path $mf) { Copy-Item $mf (Join-Path $src 'manual_fix.csv') -Force }
+    $r = Invoke-Compose $rt @('exec', '-T', 'orchestrator', 'python', '-m', 'app.bench', 'export', '--run-id', $RunId)
+    if ($r.Code -ne 0) { throw '导出失败' }
+    New-Item -ItemType Directory -Force $dst | Out-Null
+    foreach ($f in @('results.json', 'timings.csv', 'manual_fix.csv', 'ue_import.json')) {
+        $p = Join-Path $src $f
+        if (Test-Path $p) { Copy-Item $p $dst -Force }
+    }
+    if (Test-Path (Join-Path $src 'thumbs')) { Copy-Item (Join-Path $src 'thumbs') $dst -Recurse -Force }
+    Write-Ok "结果已拷到 $dst"
+    Write-Note "下一步：在 $mf 里填 manual_fix_min / usable / fixed_what，然后 -Mode Report"
+}
+
+function Invoke-Report {
+    $rt = Initialize-Runtime
+    Write-Step '生成 docs/metrics.md（容器内一次性运行 benchmarks/report.py，仓库只在这一步挂进容器）'
+    $a = @('run', '--rm', '--no-deps', '-T', '-v', "${RepoRoot}:/repo", '--entrypoint', 'python', 'orchestrator',
+           '/repo/benchmarks/report.py', '--repo', '/repo')
+    if ($RunId) { $a += @('--run-id', $RunId) }
+    $r = Invoke-Compose $rt $a
+    if ($r.Code -ne 0) { throw 'report.py 运行失败' }
+    Write-Ok "已生成 $(Join-Path $RepoRoot 'docs\metrics.md')"
+}
+
 Push-Location $RepoRoot
 try {
     switch ($Mode) {
@@ -655,6 +762,8 @@ try {
         'Run'          { Invoke-Run $null | Out-Null }
         'Smoke'        { Invoke-Smoke }
         'UETest'       { Invoke-UETest }
+        'Bench'        { Invoke-Bench }
+        'Report'       { Invoke-Report }
         'Stop'         { $rt = Initialize-Runtime; [void](Invoke-Compose $rt @('down')); Write-Ok '已停止（数据卷保留）' }
         'Logs'         { $rt = Initialize-Runtime; [void](Invoke-Compose $rt @('logs', '--tail', '200')) }
         'ExportModels' { Invoke-ModelArchive $true }

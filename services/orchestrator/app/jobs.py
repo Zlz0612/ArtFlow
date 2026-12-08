@@ -9,6 +9,7 @@ P6 批量出图（batch）加了：
 - batches 表：一次需求单 = 一个批次（原文、LLM 拆出的道具清单、来源）；
 - jobs.batch_id / review：批次里的图要先审核。review 为 NULL 的任务（P2–P4 面板发起的）不受影响；
   review = pending / approved / rejected，只有 approved 才会出现在待导入队列；
+  review = internal（P7 基准的概念图）只当中间产物，永远不进待导入队列；
 - jobs.claimed_by / claimed_at：导入「领取」租约。UE 拉取器先领取再导入，
   两台编辑器同时开着也不会重复入库；租约过期（编辑器崩了）后别人可以再领；
 - jobs.import_attempts / import_error：导入失败次数，到上限后不再自动重试，等人在审核页点重试。

@@ -1,0 +1,139 @@
+{
+  "run_id": "p7_smoke_s02",
+  "set": "props_20.yaml",
+  "started_at": "2026-12-08T13:29:23.714254+00:00",
+  "machine": "office",
+  "profile": "low",
+  "gpu": {
+    "name": "NVIDIA GeForce RTX 2080 SUPER",
+    "vram_mb": 8192
+  },
+  "orchestrator": "0.7.0",
+  "meshgen": {
+    "backend": "hunyuan3d-2mini:hunyuan3d-dit-v2-mini-turbo",
+    "offload": "module",
+    "url": "http://meshgen:8190"
+  },
+  "retry": {
+    "max_retries": 2,
+    "min_iou": 0.4
+  },
+  "baseline_estimate": {
+    "source": "简历草稿中的目标值「约 3 小时」，未经测量",
+    "minutes": {
+      "simple": 180,
+      "medium": 180,
+      "complex": 180
+    }
+  },
+  "props": [
+    {
+      "id": "s02",
+      "tier": "simple",
+      "asset": "WoodenBarrel",
+      "anchor": null,
+      "params": {
+        "target_height_m": 0.9,
+        "target_tris": 2500,
+        "collision": "convex"
+      },
+      "ok": true,
+      "retries": 0,
+      "first_pass": true,
+      "concept_job": "concept_txt_20261208_132923_0ab664",
+      "mesh_job": "mesh_20261208_132957_f68063",
+      "seed": 7,
+      "quality": {
+        "iou": 0.922,
+        "tris": 2500,
+        "bbox_m": [
+          0.6786,
+          0.6698,
+          0.9004
+        ],
+        "uv_coverage": 0.5249,
+        "uv_overlap": 0.0,
+        "lod_tris": [
+          2500,
+          1250,
+          624
+        ],
+        "warnings": []
+      },
+      "server_steps_s": {
+        "preflight": 0.236,
+        "comfyui_generate": 33.417,
+        "download_outputs": 0.039,
+        "write_exchange": 0.073,
+        "meshgen_generate": 230.152,
+        "meshgen_download": 0.121,
+        "blender_process": 16.357,
+        "texture_pack": 0.641
+      },
+      "server_s": 281.04,
+      "wall_s": 282.6,
+      "attempts": [
+        {
+          "seed": 7,
+          "concept_job": "concept_txt_20261208_132923_0ab664",
+          "concept_status": "done",
+          "concept_steps": {
+            "queue_wait": 0.007,
+            "preflight": 0.164,
+            "comfyui_generate": 33.417,
+            "download_outputs": 0.039,
+            "write_exchange": 0.016
+          },
+          "mesh_job": "mesh_20261208_132957_f68063",
+          "mesh_status": "done",
+          "mesh_steps": {
+            "queue_wait": 0.008,
+            "preflight": 0.072,
+            "meshgen_generate": 230.152,
+            "meshgen_download": 0.121,
+            "blender_process": 16.357,
+            "texture_pack": 0.641,
+            "write_exchange": 0.057
+          },
+          "meshgen_note": "hunyuan3d-2mini:hunyuan3d-dit-v2-mini-turbo faces=200000 bg=rembg:5.43s load=209.38s gen=6.47s post=8.34s export=0.04s offload=module peak_alloc=2452MB peak_reserved=2590MB device_used_after=2872MB",
+          "ok": true,
+          "reason": "",
+          "quality": {
+            "iou": 0.922,
+            "tris": 2500,
+            "bbox_m": [
+              0.6786,
+              0.6698,
+              0.9004
+            ],
+            "uv_coverage": 0.5249,
+            "uv_overlap": 0.0,
+            "lod_tris": [
+              2500,
+              1250,
+              624
+            ],
+            "warnings": []
+          },
+          "wall_s": 282.6
+        }
+      ],
+      "ue": {
+        "steps_s": {
+          "ue_fetch": 0.335,
+          "ue_import": 1.844
+        },
+        "imported_at": "2026-12-08T13:34:36.634+00:00",
+        "assets": [
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_132957_f68063/SM_WoodenBarrel",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_132957_f68063/MI_WoodenBarrel",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_132957_f68063/T_WoodenBarrel_D",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_132957_f68063/T_WoodenBarrel_N",
+          "/Game/ArtFlow/Generated/20261208/mesh_20261208_132957_f68063/T_WoodenBarrel_ORM"
+        ],
+        "mesh": "/Game/ArtFlow/Generated/20261208/mesh_20261208_132957_f68063/SM_WoodenBarrel"
+      }
+    }
+  ],
+  "ended_at": "2026-12-08T13:34:06.425447+00:00"
+}

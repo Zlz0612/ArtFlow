@@ -1,0 +1,55 @@
+{
+  "status": "finished",
+  "run_id": "p7_smoke_s02",
+  "n": 1,
+  "done": 1,
+  "results": [
+    {
+      "id": "s02",
+      "asset": "WoodenBarrel",
+      "mesh_job": "mesh_20261208_132957_f68063",
+      "ok": true,
+      "error": "",
+      "steps_s": {
+        "ue_fetch": 0.335,
+        "ue_import": 1.844
+      },
+      "mesh": "/Game/ArtFlow/Generated/20261208/mesh_20261208_132957_f68063/SM_WoodenBarrel",
+      "folder": "/Game/ArtFlow/Generated/20261208/mesh_20261208_132957_f68063",
+      "assets": [
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_132957_f68063/SM_WoodenBarrel",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_132957_f68063/MI_WoodenBarrel",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_132957_f68063/T_WoodenBarrel_D",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_132957_f68063/T_WoodenBarrel_N",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_132957_f68063/T_WoodenBarrel_ORM"
+      ],
+      "lod_tris": [
+        2500,
+        1250,
+        624
+      ],
+      "collision": {
+        "convex": 1,
+        "simple": 0
+      },
+      "size_cm": [
+        67.9,
+        67.0,
+        90.0
+      ],
+      "import_steps_s": {
+        "textures": 0.11,
+        "mesh": 0.61,
+        "lods": 0.42
+      },
+      "validation_counts": {
+        "error": 0,
+        "warning": 0,
+        "info": 0
+      },
+      "validation_issues": [],
+      "report": "E:\\UEProject\\ArtFlow\\ue\\ArtFlowDemo\\Saved\\ArtFlow\\Reports\\p3_mesh_20261208_132957_f68063.html"
+    }
+  ],
+  "error": null
+}

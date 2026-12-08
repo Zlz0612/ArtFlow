@@ -44,7 +44,8 @@ services:
       args:
         BASE_IMAGE: ${DOCKER_REGISTRY_PREFIX:-}python:3.12.8-slim-bookworm
         PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.org/simple}
-    image: artflow/orchestrator:0.5.1
+        APT_MIRROR: ${APT_MIRROR_DEBIAN:-}
+    image: artflow/orchestrator:0.7.0
     environment:
       COMFYUI_URL: ${COMFYUI_URL:-http://comfyui:8188}
       ARTFLOW_DB_PATH: /data/artflow.db
@@ -81,6 +82,8 @@ services:
       - ${EXCHANGE_DIR:?EXCHANGE_DIR 未设置，请检查 .env}:/exchange
       - ${REFS_DIR:-E:\ArtFlow\refs}:/refs:ro
       - ./comfyui/workflows:/workflows:ro
+      # P7 基准集（props_20.yaml）；只读，结果写在交换目录 bench/<run_id>/
+      - ../benchmarks:/benchmarks:ro
     # 不 depends_on comfyui / meshgen：它们可能在远端；不可达时 /health 和任务会给出明确错误
     restart: unless-stopped
 

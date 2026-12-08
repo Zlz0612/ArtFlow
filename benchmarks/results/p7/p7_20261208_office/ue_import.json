@@ -1,0 +1,883 @@
+{
+  "status": "finished",
+  "run_id": "p7_20261208_office",
+  "n": 19,
+  "done": 19,
+  "results": [
+    {
+      "id": "c02",
+      "asset": "CartWheel",
+      "mesh_job": "mesh_20261208_141754_40c6e0",
+      "ok": true,
+      "error": "",
+      "steps_s": {
+        "ue_fetch": 0.333,
+        "ue_import": 1.435
+      },
+      "mesh": "/Game/ArtFlow/Generated/20261208/mesh_20261208_141754_40c6e0/SM_CartWheel",
+      "folder": "/Game/ArtFlow/Generated/20261208/mesh_20261208_141754_40c6e0",
+      "assets": [
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_141754_40c6e0/SM_CartWheel",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_141754_40c6e0/MI_CartWheel",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_141754_40c6e0/T_CartWheel_D",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_141754_40c6e0/T_CartWheel_N",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_141754_40c6e0/T_CartWheel_ORM"
+      ],
+      "lod_tris": [
+        6000,
+        3000,
+        1500
+      ],
+      "collision": {
+        "convex": 8,
+        "simple": 0
+      },
+      "size_cm": [
+        93.0,
+        29.5,
+        100.0
+      ],
+      "import_steps_s": {
+        "textures": 0.09,
+        "mesh": 0.26,
+        "lods": 0.49
+      },
+      "validation_counts": {
+        "error": 0,
+        "warning": 0,
+        "info": 0
+      },
+      "validation_issues": [],
+      "report": "E:\\UEProject\\ArtFlow\\ue\\ArtFlowDemo\\Saved\\ArtFlow\\Reports\\p3_mesh_20261208_141754_40c6e0.html"
+    },
+    {
+      "id": "c03",
+      "asset": "Bookshelf",
+      "mesh_job": "mesh_20261208_142003_709dcd",
+      "ok": true,
+      "error": "",
+      "steps_s": {
+        "ue_fetch": 0.022,
+        "ue_import": 1.247
+      },
+      "mesh": "/Game/ArtFlow/Generated/20261208/mesh_20261208_142003_709dcd/SM_Bookshelf",
+      "folder": "/Game/ArtFlow/Generated/20261208/mesh_20261208_142003_709dcd",
+      "assets": [
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_142003_709dcd/SM_Bookshelf",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_142003_709dcd/MI_Bookshelf",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_142003_709dcd/T_Bookshelf_D",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_142003_709dcd/T_Bookshelf_N",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_142003_709dcd/T_Bookshelf_ORM"
+      ],
+      "lod_tris": [
+        6000,
+        3000,
+        1500
+      ],
+      "collision": {
+        "convex": 8,
+        "simple": 0
+      },
+      "size_cm": [
+        101.5,
+        39.7,
+        180.0
+      ],
+      "import_steps_s": {
+        "textures": 0.08,
+        "mesh": 0.25,
+        "lods": 0.47
+      },
+      "validation_counts": {
+        "error": 0,
+        "warning": 0,
+        "info": 0
+      },
+      "validation_issues": [],
+      "report": "E:\\UEProject\\ArtFlow\\ue\\ArtFlowDemo\\Saved\\ArtFlow\\Reports\\p3_mesh_20261208_142003_709dcd.html"
+    },
+    {
+      "id": "c04",
+      "asset": "WeaponRack",
+      "mesh_job": "mesh_20261208_142145_c34fa4",
+      "ok": true,
+      "error": "",
+      "steps_s": {
+        "ue_fetch": 0.051,
+        "ue_import": 1.524
+      },
+      "mesh": "/Game/ArtFlow/Generated/20261208/mesh_20261208_142145_c34fa4/SM_WeaponRack",
+      "folder": "/Game/ArtFlow/Generated/20261208/mesh_20261208_142145_c34fa4",
+      "assets": [
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_142145_c34fa4/SM_WeaponRack",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_142145_c34fa4/MI_WeaponRack",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_142145_c34fa4/T_WeaponRack_D",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_142145_c34fa4/T_WeaponRack_N",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_142145_c34fa4/T_WeaponRack_ORM"
+      ],
+      "lod_tris": [
+        7998,
+        3998,
+        1998
+      ],
+      "collision": {
+        "convex": 8,
+        "simple": 0
+      },
+      "size_cm": [
+        139.1,
+        69.8,
+        160.1
+      ],
+      "import_steps_s": {
+        "textures": 0.09,
+        "mesh": 0.26,
+        "lods": 0.5
+      },
+      "validation_counts": {
+        "error": 0,
+        "warning": 0,
+        "info": 0
+      },
+      "validation_issues": [],
+      "report": "E:\\UEProject\\ArtFlow\\ue\\ArtFlowDemo\\Saved\\ArtFlow\\Reports\\p3_mesh_20261208_142145_c34fa4.html"
+    },
+    {
+      "id": "c05",
+      "asset": "Signpost",
+      "mesh_job": "mesh_20261208_140757_f676f4",
+      "ok": true,
+      "error": "",
+      "steps_s": {
+        "ue_fetch": 0.034,
+        "ue_import": 1.741
+      },
+      "mesh": "/Game/ArtFlow/Generated/20261208/mesh_20261208_140757_f676f4/SM_Signpost",
+      "folder": "/Game/ArtFlow/Generated/20261208/mesh_20261208_140757_f676f4",
+      "assets": [
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_140757_f676f4/SM_Signpost",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_140757_f676f4/MI_Signpost",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_140757_f676f4/T_Signpost_D",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_140757_f676f4/T_Signpost_N",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_140757_f676f4/T_Signpost_ORM"
+      ],
+      "lod_tris": [
+        5000,
+        2500,
+        1250
+      ],
+      "collision": {
+        "convex": 8,
+        "simple": 0
+      },
+      "size_cm": [
+        194.2,
+        101.1,
+        200.0
+      ],
+      "import_steps_s": {
+        "textures": 0.1,
+        "mesh": 0.39,
+        "lods": 0.63
+      },
+      "validation_counts": {
+        "error": 0,
+        "warning": 0,
+        "info": 0
+      },
+      "validation_issues": [],
+      "report": "E:\\UEProject\\ArtFlow\\ue\\ArtFlowDemo\\Saved\\ArtFlow\\Reports\\p3_mesh_20261208_140757_f676f4.html"
+    },
+    {
+      "id": "c06",
+      "asset": "StreetLamp",
+      "mesh_job": "mesh_20261208_141033_a9066c",
+      "ok": true,
+      "error": "",
+      "steps_s": {
+        "ue_fetch": 0.043,
+        "ue_import": 1.884
+      },
+      "mesh": "/Game/ArtFlow/Generated/20261208/mesh_20261208_141033_a9066c/SM_StreetLamp",
+      "folder": "/Game/ArtFlow/Generated/20261208/mesh_20261208_141033_a9066c",
+      "assets": [
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_141033_a9066c/SM_StreetLamp",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_141033_a9066c/MI_StreetLamp",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_141033_a9066c/T_StreetLamp_D",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_141033_a9066c/T_StreetLamp_N",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_141033_a9066c/T_StreetLamp_ORM"
+      ],
+      "lod_tris": [
+        6000,
+        3000,
+        1500
+      ],
+      "collision": {
+        "convex": 8,
+        "simple": 0
+      },
+      "size_cm": [
+        217.5,
+        71.5,
+        250.0
+      ],
+      "import_steps_s": {
+        "textures": 0.11,
+        "mesh": 0.39,
+        "lods": 0.81
+      },
+      "validation_counts": {
+        "error": 0,
+        "warning": 0,
+        "info": 0
+      },
+      "validation_issues": [],
+      "report": "E:\\UEProject\\ArtFlow\\ue\\ArtFlowDemo\\Saved\\ArtFlow\\Reports\\p3_mesh_20261208_141033_a9066c.html"
+    },
+    {
+      "id": "m01",
+      "asset": "TreeStump",
+      "mesh_job": "mesh_20261208_134823_248304",
+      "ok": true,
+      "error": "",
+      "steps_s": {
+        "ue_fetch": 0.077,
+        "ue_import": 1.866
+      },
+      "mesh": "/Game/ArtFlow/Generated/20261208/mesh_20261208_134823_248304/SM_TreeStump",
+      "folder": "/Game/ArtFlow/Generated/20261208/mesh_20261208_134823_248304",
+      "assets": [
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_134823_248304/SM_TreeStump",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_134823_248304/MI_TreeStump",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_134823_248304/T_TreeStump_D",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_134823_248304/T_TreeStump_N",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_134823_248304/T_TreeStump_ORM"
+      ],
+      "lod_tris": [
+        5000,
+        2500,
+        1250
+      ],
+      "collision": {
+        "convex": 1,
+        "simple": 0
+      },
+      "size_cm": [
+        80.9,
+        80.3,
+        69.9
+      ],
+      "import_steps_s": {
+        "textures": 0.17,
+        "mesh": 0.38,
+        "lods": 0.65
+      },
+      "validation_counts": {
+        "error": 0,
+        "warning": 0,
+        "info": 0
+      },
+      "validation_issues": [],
+      "report": "E:\\UEProject\\ArtFlow\\ue\\ArtFlowDemo\\Saved\\ArtFlow\\Reports\\p3_mesh_20261208_134823_248304.html"
+    },
+    {
+      "id": "m02",
+      "asset": "TreasureChest",
+      "mesh_job": "mesh_20261208_134952_4a4060",
+      "ok": true,
+      "error": "",
+      "steps_s": {
+        "ue_fetch": 0.048,
+        "ue_import": 1.857
+      },
+      "mesh": "/Game/ArtFlow/Generated/20261208/mesh_20261208_134952_4a4060/SM_TreasureChest",
+      "folder": "/Game/ArtFlow/Generated/20261208/mesh_20261208_134952_4a4060",
+      "assets": [
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_134952_4a4060/SM_TreasureChest",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_134952_4a4060/MI_TreasureChest",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_134952_4a4060/T_TreasureChest_D",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_134952_4a4060/T_TreasureChest_N",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_134952_4a4060/T_TreasureChest_ORM"
+      ],
+      "lod_tris": [
+        5000,
+        2500,
+        1250
+      ],
+      "collision": {
+        "convex": 1,
+        "simple": 0
+      },
+      "size_cm": [
+        38.8,
+        56.9,
+        60.0
+      ],
+      "import_steps_s": {
+        "textures": 0.12,
+        "mesh": 0.32,
+        "lods": 0.77
+      },
+      "validation_counts": {
+        "error": 0,
+        "warning": 0,
+        "info": 0
+      },
+      "validation_issues": [],
+      "report": "E:\\UEProject\\ArtFlow\\ue\\ArtFlowDemo\\Saved\\ArtFlow\\Reports\\p3_mesh_20261208_134952_4a4060.html"
+    },
+    {
+      "id": "m03",
+      "asset": "OilLantern",
+      "mesh_job": "mesh_20261208_141517_ddbf7d",
+      "ok": true,
+      "error": "",
+      "steps_s": {
+        "ue_fetch": 0.036,
+        "ue_import": 1.621
+      },
+      "mesh": "/Game/ArtFlow/Generated/20261208/mesh_20261208_141517_ddbf7d/SM_OilLantern",
+      "folder": "/Game/ArtFlow/Generated/20261208/mesh_20261208_141517_ddbf7d",
+      "assets": [
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_141517_ddbf7d/SM_OilLantern",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_141517_ddbf7d/MI_OilLantern",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_141517_ddbf7d/T_OilLantern_D",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_141517_ddbf7d/T_OilLantern_N",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_141517_ddbf7d/T_OilLantern_ORM"
+      ],
+      "lod_tris": [
+        3000,
+        1500,
+        750
+      ],
+      "collision": {
+        "convex": 1,
+        "simple": 0
+      },
+      "size_cm": [
+        21.4,
+        20.1,
+        40.0
+      ],
+      "import_steps_s": {
+        "textures": 0.11,
+        "mesh": 0.29,
+        "lods": 0.61
+      },
+      "validation_counts": {
+        "error": 0,
+        "warning": 0,
+        "info": 0
+      },
+      "validation_issues": [],
+      "report": "E:\\UEProject\\ArtFlow\\ue\\ArtFlowDemo\\Saved\\ArtFlow\\Reports\\p3_mesh_20261208_141517_ddbf7d.html"
+    },
+    {
+      "id": "m04",
+      "asset": "MossyBoulder",
+      "mesh_job": "mesh_20261208_135245_a41c81",
+      "ok": true,
+      "error": "",
+      "steps_s": {
+        "ue_fetch": 0.053,
+        "ue_import": 1.706
+      },
+      "mesh": "/Game/ArtFlow/Generated/20261208/mesh_20261208_135245_a41c81/SM_MossyBoulder",
+      "folder": "/Game/ArtFlow/Generated/20261208/mesh_20261208_135245_a41c81",
+      "assets": [
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_135245_a41c81/SM_MossyBoulder",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_135245_a41c81/MI_MossyBoulder",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_135245_a41c81/T_MossyBoulder_D",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_135245_a41c81/T_MossyBoulder_N",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_135245_a41c81/T_MossyBoulder_ORM"
+      ],
+      "lod_tris": [
+        5000,
+        2500,
+        1250
+      ],
+      "collision": {
+        "convex": 1,
+        "simple": 0
+      },
+      "size_cm": [
+        111.1,
+        112.0,
+        100.1
+      ],
+      "import_steps_s": {
+        "textures": 0.1,
+        "mesh": 0.3,
+        "lods": 0.59
+      },
+      "validation_counts": {
+        "error": 0,
+        "warning": 0,
+        "info": 0
+      },
+      "validation_issues": [],
+      "report": "E:\\UEProject\\ArtFlow\\ue\\ArtFlowDemo\\Saved\\ArtFlow\\Reports\\p3_mesh_20261208_135245_a41c81.html"
+    },
+    {
+      "id": "m05",
+      "asset": "Cauldron",
+      "mesh_job": "mesh_20261208_135411_9e2e08",
+      "ok": true,
+      "error": "",
+      "steps_s": {
+        "ue_fetch": 0.018,
+        "ue_import": 1.728
+      },
+      "mesh": "/Game/ArtFlow/Generated/20261208/mesh_20261208_135411_9e2e08/SM_Cauldron",
+      "folder": "/Game/ArtFlow/Generated/20261208/mesh_20261208_135411_9e2e08",
+      "assets": [
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_135411_9e2e08/SM_Cauldron",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_135411_9e2e08/MI_Cauldron",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_135411_9e2e08/T_Cauldron_D",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_135411_9e2e08/T_Cauldron_N",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_135411_9e2e08/T_Cauldron_ORM"
+      ],
+      "lod_tris": [
+        5000,
+        2500,
+        1250
+      ],
+      "collision": {
+        "convex": 1,
+        "simple": 0
+      },
+      "size_cm": [
+        55.3,
+        45.0,
+        60.0
+      ],
+      "import_steps_s": {
+        "textures": 0.09,
+        "mesh": 0.31,
+        "lods": 0.67
+      },
+      "validation_counts": {
+        "error": 0,
+        "warning": 0,
+        "info": 0
+      },
+      "validation_issues": [],
+      "report": "E:\\UEProject\\ArtFlow\\ue\\ArtFlowDemo\\Saved\\ArtFlow\\Reports\\p3_mesh_20261208_135411_9e2e08.html"
+    },
+    {
+      "id": "m06",
+      "asset": "TavernStool",
+      "mesh_job": "mesh_20261208_141634_384b66",
+      "ok": true,
+      "error": "",
+      "steps_s": {
+        "ue_fetch": 0.07,
+        "ue_import": 1.528
+      },
+      "mesh": "/Game/ArtFlow/Generated/20261208/mesh_20261208_141634_384b66/SM_TavernStool",
+      "folder": "/Game/ArtFlow/Generated/20261208/mesh_20261208_141634_384b66",
+      "assets": [
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_141634_384b66/SM_TavernStool",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_141634_384b66/MI_TavernStool",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_141634_384b66/T_TavernStool_D",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_141634_384b66/T_TavernStool_N",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_141634_384b66/T_TavernStool_ORM"
+      ],
+      "lod_tris": [
+        3000,
+        1500,
+        750
+      ],
+      "collision": {
+        "convex": 1,
+        "simple": 0
+      },
+      "size_cm": [
+        33.4,
+        32.9,
+        50.0
+      ],
+      "import_steps_s": {
+        "textures": 0.16,
+        "mesh": 0.26,
+        "lods": 0.51
+      },
+      "validation_counts": {
+        "error": 0,
+        "warning": 0,
+        "info": 0
+      },
+      "validation_issues": [],
+      "report": "E:\\UEProject\\ArtFlow\\ue\\ArtFlowDemo\\Saved\\ArtFlow\\Reports\\p3_mesh_20261208_141634_384b66.html"
+    },
+    {
+      "id": "m07",
+      "asset": "WaterTrough",
+      "mesh_job": "mesh_20261208_135654_8c5050",
+      "ok": true,
+      "error": "",
+      "steps_s": {
+        "ue_fetch": 0.029,
+        "ue_import": 1.704
+      },
+      "mesh": "/Game/ArtFlow/Generated/20261208/mesh_20261208_135654_8c5050/SM_WaterTrough",
+      "folder": "/Game/ArtFlow/Generated/20261208/mesh_20261208_135654_8c5050",
+      "assets": [
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_135654_8c5050/SM_WaterTrough",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_135654_8c5050/MI_WaterTrough",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_135654_8c5050/T_WaterTrough_D",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_135654_8c5050/T_WaterTrough_N",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_135654_8c5050/T_WaterTrough_ORM"
+      ],
+      "lod_tris": [
+        5000,
+        2500,
+        1250
+      ],
+      "collision": {
+        "convex": 1,
+        "simple": 0
+      },
+      "size_cm": [
+        82.4,
+        30.5,
+        50.0
+      ],
+      "import_steps_s": {
+        "textures": 0.12,
+        "mesh": 0.39,
+        "lods": 0.7
+      },
+      "validation_counts": {
+        "error": 0,
+        "warning": 0,
+        "info": 0
+      },
+      "validation_issues": [],
+      "report": "E:\\UEProject\\ArtFlow\\ue\\ArtFlowDemo\\Saved\\ArtFlow\\Reports\\p3_mesh_20261208_135654_8c5050.html"
+    },
+    {
+      "id": "s01",
+      "asset": "AmmoCrate",
+      "mesh_job": "mesh_20261208_133730_bf23d7",
+      "ok": true,
+      "error": "",
+      "steps_s": {
+        "ue_fetch": 0.058,
+        "ue_import": 1.689
+      },
+      "mesh": "/Game/ArtFlow/Generated/20261208/mesh_20261208_133730_bf23d7/SM_AmmoCrate",
+      "folder": "/Game/ArtFlow/Generated/20261208/mesh_20261208_133730_bf23d7",
+      "assets": [
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_133730_bf23d7/SM_AmmoCrate",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_133730_bf23d7/MI_AmmoCrate",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_133730_bf23d7/T_AmmoCrate_D",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_133730_bf23d7/T_AmmoCrate_N",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_133730_bf23d7/T_AmmoCrate_ORM"
+      ],
+      "lod_tris": [
+        2500,
+        1250,
+        624
+      ],
+      "collision": {
+        "convex": 1,
+        "simple": 0
+      },
+      "size_cm": [
+        55.1,
+        79.9,
+        59.9
+      ],
+      "import_steps_s": {
+        "textures": 0.12,
+        "mesh": 0.27,
+        "lods": 0.61
+      },
+      "validation_counts": {
+        "error": 0,
+        "warning": 0,
+        "info": 0
+      },
+      "validation_issues": [],
+      "report": "E:\\UEProject\\ArtFlow\\ue\\ArtFlowDemo\\Saved\\ArtFlow\\Reports\\p3_mesh_20261208_133730_bf23d7.html"
+    },
+    {
+      "id": "s02",
+      "asset": "WoodenBarrel",
+      "mesh_job": "mesh_20261208_133907_7592c0",
+      "ok": true,
+      "error": "",
+      "steps_s": {
+        "ue_fetch": 0.036,
+        "ue_import": 1.418
+      },
+      "mesh": "/Game/ArtFlow/Generated/20261208/mesh_20261208_133907_7592c0/SM_WoodenBarrel",
+      "folder": "/Game/ArtFlow/Generated/20261208/mesh_20261208_133907_7592c0",
+      "assets": [
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_133907_7592c0/SM_WoodenBarrel",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_133907_7592c0/MI_WoodenBarrel",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_133907_7592c0/T_WoodenBarrel_D",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_133907_7592c0/T_WoodenBarrel_N",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_133907_7592c0/T_WoodenBarrel_ORM"
+      ],
+      "lod_tris": [
+        2500,
+        1250,
+        624
+      ],
+      "collision": {
+        "convex": 1,
+        "simple": 0
+      },
+      "size_cm": [
+        67.9,
+        67.0,
+        90.0
+      ],
+      "import_steps_s": {
+        "textures": 0.1,
+        "mesh": 0.24,
+        "lods": 0.49
+      },
+      "validation_counts": {
+        "error": 0,
+        "warning": 0,
+        "info": 0
+      },
+      "validation_issues": [],
+      "report": "E:\\UEProject\\ArtFlow\\ue\\ArtFlowDemo\\Saved\\ArtFlow\\Reports\\p3_mesh_20261208_133907_7592c0.html"
+    },
+    {
+      "id": "s03",
+      "asset": "ClayJar",
+      "mesh_job": "mesh_20261208_134053_31e214",
+      "ok": true,
+      "error": "",
+      "steps_s": {
+        "ue_fetch": 0.052,
+        "ue_import": 1.633
+      },
+      "mesh": "/Game/ArtFlow/Generated/20261208/mesh_20261208_134053_31e214/SM_ClayJar",
+      "folder": "/Game/ArtFlow/Generated/20261208/mesh_20261208_134053_31e214",
+      "assets": [
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_134053_31e214/SM_ClayJar",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_134053_31e214/MI_ClayJar",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_134053_31e214/T_ClayJar_D",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_134053_31e214/T_ClayJar_N",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_134053_31e214/T_ClayJar_ORM"
+      ],
+      "lod_tris": [
+        2500,
+        1250,
+        624
+      ],
+      "collision": {
+        "convex": 1,
+        "simple": 0
+      },
+      "size_cm": [
+        43.4,
+        43.5,
+        50.0
+      ],
+      "import_steps_s": {
+        "textures": 0.12,
+        "mesh": 0.32,
+        "lods": 0.49
+      },
+      "validation_counts": {
+        "error": 0,
+        "warning": 0,
+        "info": 0
+      },
+      "validation_issues": [],
+      "report": "E:\\UEProject\\ArtFlow\\ue\\ArtFlowDemo\\Saved\\ArtFlow\\Reports\\p3_mesh_20261208_134053_31e214.html"
+    },
+    {
+      "id": "s04",
+      "asset": "GrainSack",
+      "mesh_job": "mesh_20261208_134236_fd2dda",
+      "ok": true,
+      "error": "",
+      "steps_s": {
+        "ue_fetch": 0.032,
+        "ue_import": 1.625
+      },
+      "mesh": "/Game/ArtFlow/Generated/20261208/mesh_20261208_134236_fd2dda/SM_GrainSack",
+      "folder": "/Game/ArtFlow/Generated/20261208/mesh_20261208_134236_fd2dda",
+      "assets": [
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_134236_fd2dda/SM_GrainSack",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_134236_fd2dda/MI_GrainSack",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_134236_fd2dda/T_GrainSack_D",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_134236_fd2dda/T_GrainSack_N",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_134236_fd2dda/T_GrainSack_ORM"
+      ],
+      "lod_tris": [
+        2500,
+        1250,
+        624
+      ],
+      "collision": {
+        "convex": 1,
+        "simple": 0
+      },
+      "size_cm": [
+        60.9,
+        38.7,
+        60.1
+      ],
+      "import_steps_s": {
+        "textures": 0.11,
+        "mesh": 0.33,
+        "lods": 0.66
+      },
+      "validation_counts": {
+        "error": 0,
+        "warning": 0,
+        "info": 0
+      },
+      "validation_issues": [],
+      "report": "E:\\UEProject\\ArtFlow\\ue\\ArtFlowDemo\\Saved\\ArtFlow\\Reports\\p3_mesh_20261208_134236_fd2dda.html"
+    },
+    {
+      "id": "s05",
+      "asset": "StoneBlock",
+      "mesh_job": "mesh_20261208_134408_65053e",
+      "ok": true,
+      "error": "",
+      "steps_s": {
+        "ue_fetch": 0.087,
+        "ue_import": 1.611
+      },
+      "mesh": "/Game/ArtFlow/Generated/20261208/mesh_20261208_134408_65053e/SM_StoneBlock",
+      "folder": "/Game/ArtFlow/Generated/20261208/mesh_20261208_134408_65053e",
+      "assets": [
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_134408_65053e/SM_StoneBlock",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_134408_65053e/MI_StoneBlock",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_134408_65053e/T_StoneBlock_D",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_134408_65053e/T_StoneBlock_N",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_134408_65053e/T_StoneBlock_ORM"
+      ],
+      "lod_tris": [
+        2500,
+        1250,
+        624
+      ],
+      "collision": {
+        "convex": 1,
+        "simple": 0
+      },
+      "size_cm": [
+        72.7,
+        84.0,
+        50.0
+      ],
+      "import_steps_s": {
+        "textures": 0.1,
+        "mesh": 0.29,
+        "lods": 0.51
+      },
+      "validation_counts": {
+        "error": 0,
+        "warning": 0,
+        "info": 0
+      },
+      "validation_issues": [],
+      "report": "E:\\UEProject\\ArtFlow\\ue\\ArtFlowDemo\\Saved\\ArtFlow\\Reports\\p3_mesh_20261208_134408_65053e.html"
+    },
+    {
+      "id": "s06",
+      "asset": "Anvil",
+      "mesh_job": "mesh_20261208_134537_0a6af8",
+      "ok": true,
+      "error": "",
+      "steps_s": {
+        "ue_fetch": 0.028,
+        "ue_import": 1.821
+      },
+      "mesh": "/Game/ArtFlow/Generated/20261208/mesh_20261208_134537_0a6af8/SM_Anvil",
+      "folder": "/Game/ArtFlow/Generated/20261208/mesh_20261208_134537_0a6af8",
+      "assets": [
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_134537_0a6af8/SM_Anvil",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_134537_0a6af8/MI_Anvil",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_134537_0a6af8/T_Anvil_D",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_134537_0a6af8/T_Anvil_N",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_134537_0a6af8/T_Anvil_ORM"
+      ],
+      "lod_tris": [
+        2500,
+        1250,
+        624
+      ],
+      "collision": {
+        "convex": 1,
+        "simple": 0
+      },
+      "size_cm": [
+        42.2,
+        24.4,
+        45.0
+      ],
+      "import_steps_s": {
+        "textures": 0.08,
+        "mesh": 0.27,
+        "lods": 0.67
+      },
+      "validation_counts": {
+        "error": 0,
+        "warning": 0,
+        "info": 0
+      },
+      "validation_issues": [],
+      "report": "E:\\UEProject\\ArtFlow\\ue\\ArtFlowDemo\\Saved\\ArtFlow\\Reports\\p3_mesh_20261208_134537_0a6af8.html"
+    },
+    {
+      "id": "s07",
+      "asset": "Milestone",
+      "mesh_job": "mesh_20261208_134703_e73f45",
+      "ok": true,
+      "error": "",
+      "steps_s": {
+        "ue_fetch": 0.067,
+        "ue_import": 1.587
+      },
+      "mesh": "/Game/ArtFlow/Generated/20261208/mesh_20261208_134703_e73f45/SM_Milestone",
+      "folder": "/Game/ArtFlow/Generated/20261208/mesh_20261208_134703_e73f45",
+      "assets": [
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_134703_e73f45/SM_Milestone",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_134703_e73f45/MI_Milestone",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_134703_e73f45/T_Milestone_D",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_134703_e73f45/T_Milestone_N",
+        "/Game/ArtFlow/Generated/20261208/mesh_20261208_134703_e73f45/T_Milestone_ORM"
+      ],
+      "lod_tris": [
+        2500,
+        1250,
+        624
+      ],
+      "collision": {
+        "convex": 1,
+        "simple": 0
+      },
+      "size_cm": [
+        49.4,
+        37.7,
+        80.0
+      ],
+      "import_steps_s": {
+        "textures": 0.09,
+        "mesh": 0.27,
+        "lods": 0.6
+      },
+      "validation_counts": {
+        "error": 0,
+        "warning": 0,
+        "info": 0
+      },
+      "validation_issues": [],
+      "report": "E:\\UEProject\\ArtFlow\\ue\\ArtFlowDemo\\Saved\\ArtFlow\\Reports\\p3_mesh_20261208_134703_e73f45.html"
+    }
+  ],
+  "error": null
+}

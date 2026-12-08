@@ -1,51 +1,141 @@
 # ArtFlow：AI 美术资产管线
 
-把 ComfyUI、图生 3D、Blender 无头处理和 UE 5.8 编辑器串成一条可演示、可度量的美术资产管线；
-编辑器工具通过 Unreal MCP 开放给 LLM Agent。
+**把 ComfyUI、图生 3D、Blender 无头处理和 UE 5.8 编辑器串成一条可演示、可度量的道具管线。从一句描述到引擎里能直接摆放的道具，全程有耗时记录；编辑器工具通过 Unreal MCP 开放给 LLM Agent。**
 
-> 当前进度：**P6 Dify 工作流** 已完成（P0 环境、P1 规范检查、P2 ComfyUI + UE 面板、P3 Hunyuan3D + Blender 无头处理 + 自动导入、P4 序列帧 → 图集 → SubUV 材质 → Niagara、P5 47 个编辑器工具经 Unreal MCP 开放给 LLM，plan → confirm、可撤销；P6 Dify 需求单 → LLM 拆解 → 批量出图 → 审核页 → UE 后台自动入库）。各阶段计划见 [CLAUDE.md](CLAUDE.md) 第 5 节。
+> 指标页：**[docs/metrics.md](docs/metrics.md)**（20 个道具的实测基准，口径和局限写在同一页）· 简历条目核对：[docs/resume_check.md](docs/resume_check.md)
 
 ## 架构
 
-```
-Windows 宿主机
- ├─ UE 5.8 编辑器（ue/ArtFlowDemo）
- │   ├─ ArtFlow 插件：Python 工具库（Plugins/ArtFlow/Content/Python/artflow）
- │   └─ Unreal MCP   http://127.0.0.1:8000/mcp   ← Claude Code（.mcp.json）
- └─ Docker Desktop（WSL2 后端，GPU 直通）  services/compose.yaml
-     ├─ comfyui        :8188  原画 / 贴图 / 序列帧
-     ├─ meshgen        :8190  图生 3D（Hunyuan3D-2mini-turbo；可指向远程 GPU 服务器）
-     ├─ blender        :8191  无头处理：清理 / 减面 / UV / 烘焙 / UCX 碰撞 / LOD / FBX（仅内部网络）
-     └─ orchestrator   :8765  FastAPI：任务编排、耗时记录（SQLite）
+```mermaid
+flowchart LR
+  subgraph WIN["Windows 宿主机"]
+    direction TB
+    UE["UE 5.8 编辑器 · ArtFlowDemo<br/>ArtFlow 插件：Python 工具库 + 面板<br/>规范检查 51 条 · 47 个 Toolset 工具"]
+    MCP["Unreal MCP<br/>127.0.0.1:8000/mcp"]
+    CC["Claude Code 等 MCP 客户端"]
+    CC -- 自然语言 --> MCP --> UE
+  end
+  subgraph DOCKER["Docker Desktop（WSL2 后端，GPU 直通）"]
+    direction TB
+    ORCH["orchestrator :8765<br/>FastAPI · 任务编排 · 审核页<br/>耗时记录（SQLite）"]
+    COMFY["comfyui :8188<br/>SDXL + ControlNet + IPAdapter"]
+    MESH["meshgen :8190<br/>Hunyuan3D-2mini"]
+    BL["blender<br/>减面 / UV / 烘焙 / UCX / LOD"]
+    DIFY["dify :8090<br/>需求单 → LLM 拆解"]
+    ORCH --> COMFY
+    ORCH --> MESH
+    ORCH --> BL
+    DIFY -- 批量出图 --> ORCH
+  end
+  UE -- "HTTP（urllib，后台线程）" --> ORCH
+  UE -. "定时拉取 /imports/pending" .-> ORCH
+  EX[("交换目录<br/>E:\ArtFlow\exchange ↔ /exchange")]
+  ORCH --- EX --- UE
 ```
 
-演示 GIF：待 P2 起补充（放在 `docs/demo/`）。
+- UE 只调 orchestrator，不直接调 ComfyUI；orchestrator 也不主动连 UE，由 UE 拉取待导入任务。
+- 每个任务都有 `job_id`，每一步一条耗时记录（`job_id, asset, step, started_at, ended_at, duration_s, ok, retries, manual_fix_s, note`）。
+- 生成服务可以换成团队的远程 GPU 服务器：在 `.env` 里填 `COMFYUI_URL` / `MESHGEN_URL`，见 [docs/meshgen.md](docs/meshgen.md)。
+
+## 模块
+
+每个模块都有原理文档（按「解决什么问题 → 为什么这样设计 → 已知限制 → 怎么产品化」写）和一份 1 分钟演示脚本。
+
+| 阶段 | 模块 | 一句话 | 演示 GIF | 文档 |
+|---|---|---|---|---|
+| P0 | 环境与骨架 | Docker + GPU 直通，按显存自动选档位，UE 插件骨架 + Unreal MCP | `docs/demo/gif/setup.gif`（待录制） | [setup](docs/setup.md) · [演示](docs/demo/setup.md) · [环境](docs/environment.md) |
+| P1 | 资产规范检查 | 51 条规则，HTML / CSV 报告，24 条一键修复（19 条可 Ctrl+Z） | `docs/demo/gif/validation.gif`（待录制） | [validation](docs/validation.md) · [演示](docs/demo/validation.md) |
+| P2 | 概念图 / 贴图 | 选中白模 → 截深度 / 法线 / 线稿 → 概念图；一句话 → 无缝贴图 + MI | `docs/demo/gif/concept_texture.gif`（待录制） | [concept_texture](docs/concept_texture.md) · [演示](docs/demo/concept_texture.md) |
+| P3 | 图生 3D → UE | 概念图 → Hunyuan3D → Blender 减面 / UV / UCX / LOD → 自动导入建 MI | `docs/demo/gif/mesh_pipeline.gif`（待录制） | [mesh_pipeline](docs/mesh_pipeline.md) · [演示](docs/demo/mesh_pipeline.md) |
+| P4 | 特效 Flipbook | 一句描述 → 循环序列帧 → 图集 → SubUV 材质 → Niagara 预览 | `docs/demo/gif/vfx_flipbook.gif`（待录制） | [vfx_flipbook](docs/vfx_flipbook.md) · [演示](docs/demo/vfx_flipbook.md) |
+| P5 | Agent | 47 个编辑器工具经 Unreal MCP 开放给 LLM；写操作走事务，批量先 plan 再 confirm | `docs/demo/gif/agent.gif`（待录制） | [agent](docs/agent.md) · [演示](docs/demo/agent.md) · [10 条指令](docs/agent_prompts.md) |
+| P6 | Dify 工作流 | 需求单 → LLM 拆成固定 JSON → 批量出图 → 审核页勾选 → UE 后台自动入库 | `docs/demo/gif/dify_workflow.gif`（待录制） | [dify_workflow](docs/dify_workflow.md) · [演示](docs/demo/dify_workflow.md) |
+| P7 | 度量与文档 | 20 个道具的基准、人工修整与人工基线、可复现的指标页 | `docs/demo/gif/metrics.gif`（待录制） | [benchmark](docs/benchmark.md) · [演示](docs/demo/metrics.md) · [指标页](docs/metrics.md) |
+
+> GIF 还没录。按各模块的演示脚本录 1 分钟视频，转成 GIF 放到 `docs/demo/gif/` 下对应的文件名，再把上表的「待录制」换成 `![](docs/demo/gif/xxx.gif)`。现有的静态截图：[P3 验收](docs/img/p3_acceptance.png)、[P4 三个特效](docs/img/p4_demo_three_effects.png)。
 
 ## 快速开始
 
-前提：Windows + Docker Desktop（WSL2）+ NVIDIA 驱动 + Git LFS + UE 5.8。
-在仓库根目录执行（PowerShell）：
+前提：Windows 11 + Docker Desktop（WSL2 后端）+ NVIDIA 驱动 + Git LFS + UE 5.8（Epic Launcher 安装）。8 GB 显存可以跑（low 档）。
+
+在仓库根目录执行（PowerShell（Windows））：
 
 ```powershell
 .\scripts\Run-ArtFlow.ps1 -Mode Doctor
+```
+
+```powershell
 .\scripts\Run-ArtFlow.ps1 -Mode Build
+```
+
+```powershell
 .\scripts\Run-ArtFlow.ps1 -Mode Models
+```
+
+```powershell
+.\scripts\Run-ArtFlow.ps1 -Mode Run
+```
+
+```powershell
 .\scripts\Run-ArtFlow.ps1 -Mode Smoke -WithUE
 ```
 
-脚本会按显存自动选择档位（`config/profiles/`）：8 GB 显卡用 SDXL + 低显存模式、Hunyuan3D-2mini 子模型轮流进显存；16 GB 显卡计划用 Flux（P2 暂未实现，自动回退 SDXL）。
-生成服务都可以改用别人的高配服务器：`.env` 里填 `COMFYUI_URL` / `MESHGEN_URL`（+ `MESHGEN_API_TOKEN`），详见 [docs/meshgen.md](docs/meshgen.md)。详见 [docs/setup.md](docs/setup.md)。
+1. **Doctor**：只读体检（GPU、WSL、Docker、容器内 GPU、UE 5.8、磁盘、端口），结果写到 `docs/environment/<机器>.md`。
+2. **Build / Models**：构建镜像，按档位下载模型到 Docker 卷。国内网络在 `.env` 里配 `HF_ENDPOINT`、pip 源和镜像加速前缀。
+3. **Run**：启动服务，等待健康检查通过。
+4. **Smoke**：单元测试，加上 P2–P6 的真实出图 / 出模任务；`-WithUE` 时还会检查编辑器里能 `import artflow`。
+5. 打开 `ue/ArtFlowDemo/ArtFlowDemo.uproject`，菜单 **Tools → ArtFlow** 里是各个面板。Claude Code 通过仓库里的 `.mcp.json` 连 Unreal MCP。
 
-## 文档
+其他常用命令：
 
-- [docs/environment.md](docs/environment.md)：环境检测与模型选型
-- [docs/setup.md](docs/setup.md)：P0 原理、用法、已知限制
-- [docs/demo/setup.md](docs/demo/setup.md)：1 分钟演示脚本
-- [docs/validation.md](docs/validation.md)：P1 资产规范检查（[演示](docs/demo/validation.md)）
-- [docs/concept_texture.md](docs/concept_texture.md)：P2 概念图 / 无缝贴图（[演示](docs/demo/concept_texture.md)）
-- [docs/comfyui.md](docs/comfyui.md)：ComfyUI 工作流、节点与模型版本
-- [docs/mesh_pipeline.md](docs/mesh_pipeline.md)：P3 图生 3D → Blender → UE 入库（[演示](docs/demo/mesh_pipeline.md)）
-- [docs/meshgen.md](docs/meshgen.md)：meshgen 服务：模型选型、显存实测、远程 GPU 服务器部署
-- [docs/vfx_flipbook.md](docs/vfx_flipbook.md)：P4 特效 Flipbook：序列帧方案评估、拼图集、SubUV 材质、Niagara 模板（[演示](docs/demo/vfx_flipbook.md)，[模板契约 / 手动兜底](docs/vfx_niagara_template.md)）
-- [docs/agent.md](docs/agent.md)：P5 Agent：Toolset 注册、事务 / dry_run / plan → confirm、改名与撤销栈的冲突（[演示](docs/demo/agent.md)，[10 条指令与实测](docs/agent_prompts.md)）
-- [docs/dify_workflow.md](docs/dify_workflow.md)：P6 Dify 工作流：固定 schema + 带错误回填的重试、按 job_id 幂等、审核闸门、UE 拉取器与领取租约（[演示](docs/demo/dify_workflow.md)，[Dify 部署与首次配置](services/dify/README.md)）
+- 在编辑器里跑某个阶段的端到端回归：`-Mode UETest -Phase P1…P6`
+- 跑 20 个道具的基准：`-Mode Bench -WithUE`
+- 生成指标页：`-Mode Report`
+- 启停 Dify：`-Mode DifyUp / DifyDown`
+- 停止服务：`-Mode Stop`
+
+WSL bash 下用 `scripts/run.sh`（不含 UE 相关的步骤）。详见 [docs/setup.md](docs/setup.md)。
+
+## 目录
+
+```
+ArtFlow/
+├─ CLAUDE.md                     项目说明与阶段计划
+├─ .env.example                  本机配置模板（.env 不提交）
+├─ config/profiles/              按显存分档：low / mid / high
+├─ scripts/
+│  ├─ Run-ArtFlow.ps1            一键脚本（Doctor / Build / Run / Smoke / UETest / Bench / Report / Dify…，兼容 PS 5.1）
+│  ├─ run.sh                     WSL bash 版
+│  └─ ue_exec.py …               把 Python 发到打开的编辑器里执行（回归测试用）
+├─ services/
+│  ├─ compose.yaml               comfyui / meshgen / blender / orchestrator / models
+│  ├─ comfyui/workflows/         ComfyUI 工作流（API 格式）
+│  ├─ meshgen/                   Hunyuan3D 封装（module offload）
+│  ├─ blender/scripts/           无头处理：清理 / 减面 / UV / 烘焙 / 碰撞 / LOD / 导出
+│  ├─ orchestrator/app/          FastAPI：任务、耗时、审核页、批量出图、基准驱动（bench.py）
+│  └─ dify/                      Dify 自托管覆盖配置 + 工作流 DSL
+├─ ue/ArtFlowDemo/
+│  └─ Plugins/ArtFlow/Content/Python/artflow/
+│     ├─ validation/             P1 规则引擎、规则、报告、Data Validation 接入
+│     ├─ capture/                P2 SceneCapture 截深度 / 法线 / 线稿
+│     ├─ importers/              贴图 / 网格 / 特效导入
+│     ├─ materials/ vfx/         母版材质、Niagara 模板
+│     ├─ toolsets/               P5 Toolset（47 个工具）
+│     ├─ autoimport.py           P6 后台拉取器
+│     ├─ bench.py                P7 基准的 UE 侧导入
+│     └─ client.py ui*.py        HTTP 客户端、面板
+├─ benchmarks/
+│  ├─ props_20.yaml              20 个道具（简单 7 / 中等 7 / 复杂 6）
+│  ├─ baseline/                  人工基线计时表模板
+│  ├─ results/                   每轮结果（p3/ 验收、p7/<run_id>/ 基准）
+│  └─ report.py                  生成 docs/metrics.md
+├─ tests/ue_python/              UE 侧纯逻辑的单元测试（mock unreal，在容器里跑）
+└─ docs/                         模块文档、demo/ 演示脚本、metrics.md 指标页
+```
+
+## 文档索引
+
+- 环境与选型：[environment.md](docs/environment.md) · [setup.md](docs/setup.md) · [comfyui.md](docs/comfyui.md) · [meshgen.md](docs/meshgen.md)
+- 模块：见上面的「模块」表
+- 度量：[metrics.md](docs/metrics.md) · [benchmark.md](docs/benchmark.md) · [baseline_howto.md](docs/baseline_howto.md) · [resume_check.md](docs/resume_check.md)
+- 特效模板契约 / 手动兜底：[vfx_niagara_template.md](docs/vfx_niagara_template.md)
