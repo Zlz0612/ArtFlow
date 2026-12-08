@@ -24,7 +24,7 @@ REVIEW_HTML = r"""<!DOCTYPE html>
   h1 span { color: var(--dim); font-weight: 400; font-size: 13px; margin-left: 8px; }
   .req { color: var(--dim); max-width: 1100px; white-space: pre-wrap; }
   .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
-  .stats { display: flex; gap: 14px; color: var(--dim); font-size: 13px; margin-right: auto; }
+  .stats { display: flex; flex-wrap: wrap; gap: 6px 14px; color: var(--dim); font-size: 13px; margin-right: auto; }
   .stats b { color: var(--text); font-weight: 600; }
   button { background: var(--panel); color: var(--text); border: 1px solid var(--line);
            border-radius: 6px; padding: 6px 12px; font: inherit; cursor: pointer; }
@@ -102,6 +102,18 @@ function state(it) {
 }
 const selectable = (it) => it.status === "done" && !it.imported_at;
 
+const fmt = (s) => s == null ? "-" : s < 120 ? `${s.toFixed(1)}s` :
+  s < 3600 ? `${Math.floor(s / 60)}分${Math.round(s % 60)}秒` : `${Math.floor(s / 3600)}时${Math.round(s % 3600 / 60)}分`;
+// 耗时拆分：机器时间（出图 + 入库 + 系统延迟）和人等待（图出完在等审核、机器空闲）分开显示
+function timeHtml(b) {
+  const t = b.time;
+  if (!t) return "";
+  const head = t.finished ? "提交→最后一张入库" : "已用时";
+  const llm = t.llm_s != null ? ` · 另有 LLM 拆解 ${fmt(t.llm_s)}` : "";
+  return `<span class="time" title="人等待 = 有图在等审核、且没有在出图或入库的时间">${head} <b>${fmt(t.elapsed_s)}</b>` +
+    ` = 机器 <b>${fmt(t.machine_s)}</b> + 等审核 <b>${fmt(t.review_wait_s)}</b>${llm}</span>`;
+}
+
 function render(b) {
   last = b;
   $("req").textContent = b.requirement || "";
@@ -110,7 +122,7 @@ function render(b) {
   $("stats").innerHTML = `<span>共 <b>${total}</b> 张</span><span>出图中 <b>${c.queued + c.running}</b></span>` +
     `<span>待审 <b>${c.pending_review}</b></span><span>通过 <b>${c.approved}</b></span>` +
     `<span>打回 <b>${c.rejected}</b></span><span>已入库 <b>${c.imported}</b></span>` +
-    (b.elapsed_to_last_import_s != null ? `<span>提交→最后一张入库 <b>${b.elapsed_to_last_import_s}s</b></span>` : "");
+    timeHtml(b);
   for (const id of [...sel]) { const it = b.items.find(x => x.job_id === id); if (!it || !selectable(it)) sel.delete(id); }
   const grid = $("grid");
   grid.innerHTML = b.items.map(it => {

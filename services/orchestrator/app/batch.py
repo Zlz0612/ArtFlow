@@ -163,7 +163,80 @@ def _ts(s: str | None) -> float | None:
     return datetime.fromisoformat(s).timestamp() if s else None
 
 
-def batch_view(batch: dict[str, Any], job_rows: list[dict[str, Any]], public_url: str) -> dict[str, Any]:
+# 机器在干活的步骤（queue_wait 也算：有任务在排队，说明 GPU 正忙或马上要接着出）
+MACHINE_STEPS = {"queue_wait", "preflight", "upload_inputs", "comfyui_generate", "download_outputs",
+                 "write_exchange", "ue_fetch", "ue_autoimport"}
+BUSY_GAP_S = 2.0  # 步骤之间的空隙（runner 切换任务、写库）小于它就视为连续，不算人等待
+
+
+def _merge(iv: list[tuple[float, float]], gap: float = 0.0) -> list[tuple[float, float]]:
+    out: list[tuple[float, float]] = []
+    for a, b in sorted(x for x in iv if x[1] > x[0]):
+        if out and a <= out[-1][1] + gap:
+            out[-1] = (out[-1][0], max(out[-1][1], b))
+        else:
+            out.append((a, b))
+    return out
+
+
+def _minus(a: list[tuple[float, float]], b: list[tuple[float, float]]) -> list[tuple[float, float]]:
+    """区间集合 a − b（两者都已合并、有序）。"""
+    out = []
+    for s, e in a:
+        cur = s
+        for bs, be in b:
+            if be <= cur or bs >= e:
+                continue
+            if bs > cur:
+                out.append((cur, bs))
+            cur = max(cur, be)
+        if cur < e:
+            out.append((cur, e))
+    return out
+
+
+def time_breakdown(batch: dict[str, Any], job_rows: list[dict[str, Any]], timing_rows: list[dict[str, Any]],
+                   now: float | None = None) -> dict[str, Any]:
+    """把「提交→最后一张入库」拆成人等待和机器时间。
+
+    人等待 = 有图在等审核、且机器没有任何活在干的时间段（各图 review_wait 区间的并集，减去
+    出图 / 入库步骤区间的并集）。边出图边审核时，等审核的那段被出图覆盖，算机器时间。
+    机器时间 = 总耗时 − 人等待（包含 UE 拉取间隔、排队等这些系统自身的延迟）。
+    还没审的图按「出完 → 现在」计入人等待，所以审核页上这个数会实时增长。
+    """
+    now = now if now is not None else datetime.now(timezone.utc).timestamp()
+    created = _ts(batch["created_at"])
+    ends = [_ts(j["imported_at"]) for j in job_rows if j.get("imported_at")]
+    approved = [j for j in job_rows if j.get("review") == "approved"]
+    finished = bool(approved) and all(j.get("imported_at") for j in approved) and not any(
+        j["status"] in ("queued", "running") or (j["status"] == "done" and j.get("review") == "pending")
+        for j in job_rows)
+    end = max(ends) if finished and ends else now
+    busy, waits = [], []
+    llm_s = None
+    for r in timing_rows:
+        if r["step"] == "llm_decompose":
+            llm_s = r["duration_s"]
+            continue
+        a, b = _ts(r["started_at"]), _ts(r["ended_at"])
+        if a is None or b is None:
+            continue
+        if r["step"] in MACHINE_STEPS:
+            busy.append((a, b))
+        elif r["step"] == "review_wait":
+            waits.append((a, b))
+    for j in job_rows:  # 还在等审核的图
+        if j["status"] == "done" and j.get("review") == "pending" and j.get("ended_at"):
+            waits.append((_ts(j["ended_at"]), now))
+    clip = [(max(a, created), min(b, end)) for a, b in _merge(waits)]
+    human = sum(b - a for a, b in _minus(_merge(clip), _merge(busy, BUSY_GAP_S)))
+    elapsed = end - created
+    return {"elapsed_s": round(elapsed, 1), "review_wait_s": round(human, 1),
+            "machine_s": round(elapsed - human, 1), "llm_s": llm_s, "finished": finished}
+
+
+def batch_view(batch: dict[str, Any], job_rows: list[dict[str, Any]], public_url: str,
+               timing_rows: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     items = []
     counts = {"queued": 0, "running": 0, "done": 0, "failed": 0, "cancelled": 0,
               "pending_review": 0, "approved": 0, "rejected": 0, "imported": 0, "import_failed": 0}
@@ -205,6 +278,7 @@ def batch_view(batch: dict[str, Any], job_rows: list[dict[str, Any]], public_url
         "review_url": f"{public_url}/review/{batch['batch_id']}",
         "complete": all_in,
         "elapsed_to_last_import_s": round(max(ends) - created, 1) if ends and created else None,
+        "time": time_breakdown(batch, job_rows, timing_rows) if timing_rows is not None else None,
     }
 
 

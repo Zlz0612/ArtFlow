@@ -457,7 +457,10 @@ def create_app(settings: Settings | None = None, comfy: ComfyClient | None = Non
 
     @app.get("/batch/{batch_id}")
     async def get_batch(batch_id: str) -> dict[str, Any]:
-        return batchlib.batch_view(batch_or_404(batch_id), jobs.batch_jobs(batch_id), settings.public_url)
+        batch = batch_or_404(batch_id)
+        job_rows = jobs.batch_jobs(batch_id)
+        timing_rows = [r for jid in [batch_id, *(j["job_id"] for j in job_rows)] for r in store.list(jid, 500)]
+        return batchlib.batch_view(batch, job_rows, settings.public_url, timing_rows)
 
     @app.post("/batch/{batch_id}/review")
     async def review_batch(batch_id: str, action: batchlib.ReviewAction) -> dict[str, Any]:

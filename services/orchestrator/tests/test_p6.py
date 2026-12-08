@@ -284,3 +284,54 @@ def test_old_db_gets_migrated(tmp_path):
     jobs = JobStore(db)
     assert jobs.get("concept_1")["review"] is None
     assert [j["job_id"] for j in jobs.pending_imports()] == ["concept_1"]
+
+
+# ---------------------------------------------------------------- 审核页耗时拆分
+def _iso(t: float) -> str:
+    from datetime import datetime, timezone
+    return datetime.fromtimestamp(t, timezone.utc).isoformat()
+
+
+def _row(job_id, step, a, b):
+    return {"job_id": job_id, "step": step, "started_at": _iso(a), "ended_at": _iso(b), "duration_s": b - a}
+
+
+def test_time_breakdown_splits_review_wait():
+    """按真实批次的形状：第 1 张出完开始等审核，后面还在出图 → 那段算机器；全部出完后等审核 → 人等待。"""
+    T = 1_000_000.0
+    batch = {"created_at": _iso(T)}
+    jobs = [{"job_id": "j1", "status": "done", "review": "approved", "ended_at": _iso(T + 100), "imported_at": _iso(T + 1010)},
+            {"job_id": "j2", "status": "done", "review": "approved", "ended_at": _iso(T + 200), "imported_at": _iso(T + 1012)}]
+    rows = [{"job_id": "b", "step": "llm_decompose", "started_at": _iso(T - 8), "ended_at": _iso(T), "duration_s": 7.5},
+            _row("j1", "comfyui_generate", T, T + 100), _row("j1", "review_wait", T + 100, T + 1000),
+            _row("j1", "ue_autoimport", T + 1009, T + 1010),
+            _row("j2", "queue_wait", T, T + 100),
+            _row("j2", "comfyui_generate", T + 100, T + 200), _row("j2", "review_wait", T + 200, T + 1000),
+            _row("j2", "ue_autoimport", T + 1011, T + 1012)]
+    t = batchlib.time_breakdown(batch, jobs, rows, now=T + 5000)
+    assert t["finished"] is True
+    assert t["elapsed_s"] == 1012.0
+    assert t["review_wait_s"] == 800.0          # 200 → 1000：两张都出完、机器空闲
+    assert t["machine_s"] == 212.0
+    assert t["llm_s"] == 7.5
+
+
+def test_time_breakdown_open_wait_grows():
+    """还没审的图：等待按「出完 → 现在」计，批次未完成时总耗时也算到现在。"""
+    T = 2_000_000.0
+    batch = {"created_at": _iso(T)}
+    jobs = [{"job_id": "j1", "status": "done", "review": "pending", "ended_at": _iso(T + 60), "imported_at": None}]
+    rows = [_row("j1", "comfyui_generate", T, T + 60)]
+    t = batchlib.time_breakdown(batch, jobs, rows, now=T + 360)
+    assert t["finished"] is False
+    assert (t["elapsed_s"], t["review_wait_s"], t["machine_s"]) == (360.0, 300.0, 60.0)
+
+
+def test_batch_view_has_time(app_env):
+    app, *_ = app_env
+    with TestClient(app) as client:
+        assert submit(client, batch_id="batch_time1").status_code == 202
+        b = wait_batch_done(client, "batch_time1")
+        t = b["time"]
+        assert set(t) == {"elapsed_s", "review_wait_s", "machine_s", "llm_s", "finished"}
+        assert t["finished"] is False and t["machine_s"] >= 0 and t["review_wait_s"] >= 0
