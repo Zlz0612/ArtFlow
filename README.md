@@ -2,7 +2,23 @@
 
 **把 ComfyUI、图生 3D、Blender 无头处理和 UE 5.8 编辑器串成一条可演示、可度量的道具管线。从一句描述到引擎里能直接摆放的道具，全程有耗时记录；编辑器工具通过 Unreal MCP 开放给 LLM Agent。**
 
+> **使用说明（全流程 + 每个面板怎么用）：[docs/usage.md](docs/usage.md)**
+>
 > 指标页：**[docs/metrics.md](docs/metrics.md)**（20 个道具的实测基准，口径和局限写在同一页）· 简历条目核对：[docs/resume_check.md](docs/resume_check.md)
+
+## 全流程
+
+```
+一句描述 / 需求单（P6 Dify：LLM 拆解 → 批量出图 → 审核页勾选）
+  → 概念图 / 无缝贴图（P2 ComfyUI；也可在 UE 里选中白模截深度 / 线稿出图）
+  → 图生 3D（P3 Hunyuan3D）→ Blender 无头：缩放、Pivot、减面、UV、烘焙、UCX 碰撞、LOD0–2
+  → UE 自动导入、按母版建 MI、写 metadata → P1 规范检查（51 条规则）
+  → P5 Agent：用自然语言批量改参数 / 摆放 / 修复，全部可撤销
+特效支线（P4）：一句描述 → 循环序列帧 → 图集 → SubUV MI → Niagara 预览
+度量（P7）：每步耗时入库 → 20 个道具基准 → docs/metrics.md
+```
+
+实测（RTX 2080 SUPER 8 GB，热启动）：20 个道具 20 个跑通、19 个一次通过，单道具机器时间中位数 1.7 分钟。人工基线和人工修整时间还没实测，节省比例暂不能引用，详见 [docs/metrics.md](docs/metrics.md)。
 
 ## 架构
 
@@ -136,6 +152,7 @@ ArtFlow/
 
 ## 文档索引
 
+- 使用说明：[usage.md](docs/usage.md)
 - 环境与选型：[environment.md](docs/environment.md) · [setup.md](docs/setup.md) · [comfyui.md](docs/comfyui.md) · [meshgen.md](docs/meshgen.md)
 - 模块：见上面的「模块」表
 - 度量：[metrics.md](docs/metrics.md) · [benchmark.md](docs/benchmark.md) · [baseline_howto.md](docs/baseline_howto.md) · [resume_check.md](docs/resume_check.md)
