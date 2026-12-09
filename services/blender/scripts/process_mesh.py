@@ -5,7 +5,7 @@
         --input mesh.glb --out-dir out --name SM_Crate \
         [--concept input.png] [--target-tris 5000] [--target-height-m 1.0] \
         [--lods 0.5,0.25] [--collision box|convex|decomp|none] [--max-hulls 8] \
-        [--texture-size 1024] [--bake-samples 16] [--roughness 0.6] [--metallic 0.0] [--save-blend]
+        [--texture-size 1024] [--bake-samples 16] [--min-proj-iou 0.5] [--save-blend]
 
 步骤（每步打印统计：三角面数、顶点数、包围盒尺寸（米）、UV 重叠比例）：
     import → clean → scale_pivot → decimate → uv → bake → collision → lods → export
@@ -336,11 +336,58 @@ def _silhouette(co: np.ndarray, axis_u: int, res: int = 128) -> np.ndarray:
     return grid
 
 
-def project_concept(high, concept_png: str) -> dict:
+def _srgb_to_linear(c: np.ndarray) -> np.ndarray:
+    return np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
+
+
+def projection_weights(high, view: np.ndarray, cos_lo: float, cos_hi: float) -> tuple[np.ndarray, dict]:
+    """每个顶点「该不该用概念图颜色」的权重 0–1。
+
+    - 朝向：顶点法线与「指向观察者」方向的夹角余弦在 [cos_lo, cos_hi] 间平滑过渡；
+      背面、侧面（掠射角）权重为 0 —— 平行投影在这些面上只会得到镜像或拉伸的颜色。
+    - 遮挡：朝向观察者的顶点再往观察者方向打一条射线，打到自身其他部分说明被挡住
+      （例如椅子后腿被前腿挡住），权重为 0 —— 否则它会拿到前面那个部件的颜色，看起来就是「错位」。
+    """
+    from mathutils.bvhtree import BVHTree
+
+    me = high.data
+    n = len(me.vertices)
+    co = np.empty(n * 3, np.float32)
+    me.vertices.foreach_get("co", co)
+    co = co.reshape(-1, 3)
+    nrm = np.empty(n * 3, np.float32)
+    me.vertices.foreach_get("normal", nrm)
+    nrm = nrm.reshape(-1, 3)
+    facing = nrm @ view
+    w = np.clip((facing - cos_lo) / max(cos_hi - cos_lo, 1e-6), 0.0, 1.0)
+    w = w * w * (3 - 2 * w)                                       # smoothstep，过渡更柔和
+
+    bvh = BVHTree.FromPolygons([tuple(v) for v in co], [tuple(p.vertices) for p in me.polygons])
+    eps = max(bbox_size(high)) * 1e-3
+    d = Vector(view.tolist())
+    occluded = 0
+    cand = np.nonzero(w > 0)[0]
+    for i in cand:
+        hit = bvh.ray_cast(Vector(co[i].tolist()) + d * eps, d)
+        if hit[0] is not None:
+            w[i] = 0.0
+            occluded += 1
+    stats = {"projection_facing_ratio": round(float(len(cand)) / max(n, 1), 3),
+             "projection_occluded_ratio": round(occluded / max(n, 1), 3),
+             "projection_weighted_ratio": round(float(w.mean()), 3)}
+    return w.astype(np.float32), stats
+
+
+def project_concept(high, concept_png: str, min_iou: float = 0.5, cos_lo: float = 0.2,
+                    cos_hi: float = 0.55) -> dict:
     """把概念图从正面平行投影到高模上（新建投影 UV + 材质），用于烘焙 BaseColor。
 
     正面方向：比较模型在 XZ / YZ 平面上的剪影与概念图 alpha 掩码（及其镜像）的 IoU，取最高的一组，
-    自动确定「哪根轴是左右、要不要镜像」。投影是穿透的：背面得到镜像的正面颜色，侧面会拉伸。
+    自动确定「哪根轴是左右、要不要镜像」。
+
+    只投到「朝向观察者且没被遮挡」的面上（projection_weights）；背面、侧面和被挡住的部分
+    用概念图前景的平均色。早期版本是穿透投影：背面得到镜像的正面颜色、侧面拉伸、
+    被挡住的部件拿到前面部件的颜色，引擎里看就是大面积「贴图错位」。
     """
     px = _load_rgba(concept_png)
     box, mask = _alpha_mask(px)
@@ -388,10 +435,42 @@ def project_concept(high, concept_png: str) -> dict:
     uvn = nt.nodes.new("ShaderNodeUVMap")
     uvn.uv_map = "Projection"
     nt.links.new(uvn.outputs["UV"], tex.inputs["Vector"])
-    nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+
+    # 观察者方向：屏幕右向量 r（axis_u，镜像时取反）× 上向量 Z = 指向观察者的方向
+    r = np.zeros(3, np.float32)
+    r[axis_u] = -1.0 if mirror else 1.0
+    view = np.cross(r, np.array([0.0, 0.0, 1.0], np.float32))
+    w, wstats = projection_weights(high, view, cos_lo, cos_hi)
+    mode = "facing_visible"
+    if iou < min_iou:
+        # 正面剪影都对不上（P3 板条椅 0.39）：投上去只会是错位色块，整件用平均色，细节交给法线 / AO
+        w[:] = 0.0
+        wstats["projection_weighted_ratio"] = 0.0
+        mode = "fallback_only"
+        warn(f"投影 IoU {iou:.2f} < {min_iou}，不投概念图，BaseColor 只用概念图平均色")
+    attr = me.attributes.get("ProjWeight") or me.attributes.new("ProjWeight", "FLOAT", "POINT")
+    attr.data.foreach_set("value", w)
+    # 兜底色：概念图前景（alpha > 0.5）的平均色，sRGB → 线性
+    fg = px[..., 3] > 0.5
+    fallback = _srgb_to_linear(px[..., :3][fg].mean(0)) if fg.any() else np.array([0.5, 0.5, 0.5])
+    rgb = nt.nodes.new("ShaderNodeRGB")
+    rgb.outputs[0].default_value = (*[float(x) for x in fallback], 1.0)
+    an = nt.nodes.new("ShaderNodeAttribute")
+    an.attribute_type = "GEOMETRY"
+    an.attribute_name = "ProjWeight"
+    mix = nt.nodes.new("ShaderNodeMix")
+    mix.data_type = "RGBA"
+    # ShaderNodeMix 的输入按类型重复出现：0 Factor(float)，6 A(color)，7 B(color)；输出 2 Result(color)
+    nt.links.new(an.outputs["Fac"], mix.inputs[0])
+    nt.links.new(rgb.outputs[0], mix.inputs[6])
+    nt.links.new(tex.outputs["Color"], mix.inputs[7])
+    nt.links.new(mix.outputs[2], bsdf.inputs["Base Color"])
     me.materials.clear()
     me.materials.append(mat)
-    return {"projection_axis": "XYZ"[axis_u], "projection_mirror": mirror, "projection_iou": round(iou, 3)}
+    return {"projection_axis": "XYZ"[axis_u], "projection_mirror": mirror, "projection_iou": round(iou, 3),
+            "projection_mode": mode, "projection_cos": [cos_lo, cos_hi], "projection_min_iou": min_iou,
+            "fallback_srgb": [round(float(x), 3) for x in px[..., :3][fg].mean(0)] if fg.any() else None,
+            **wstats}
 
 
 def _bake_target(low, size: int, name: str, non_color: bool):
@@ -410,7 +489,8 @@ def _bake_target(low, size: int, name: str, non_color: bool):
     return img
 
 
-def step_bake(high, low, out_dir: Path, size: int, samples: int, concept: str | None) -> dict:
+def step_bake(high, low, out_dir: Path, size: int, samples: int, concept: str | None,
+              min_proj_iou: float = 0.5) -> dict:
     t0 = time.perf_counter()
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
@@ -433,7 +513,7 @@ def step_bake(high, low, out_dir: Path, size: int, samples: int, concept: str | 
     if has_tex:
         info["basecolor_source"] = "mesh_texture"
     elif concept and os.path.isfile(concept):
-        info.update(project_concept(high, concept))
+        info.update(project_concept(high, concept, min_proj_iou))
         info["basecolor_source"] = "concept_projection"
     else:
         info["basecolor_source"] = "flat_grey"
@@ -593,6 +673,8 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     ap.add_argument("--texture-size", type=int, default=1024)
     ap.add_argument("--bake-samples", type=int, default=16)
     ap.add_argument("--uv-margin", type=float, default=0.004)
+    ap.add_argument("--min-proj-iou", type=float, default=0.5,
+                    help="概念图投影 IoU 低于它时不投影，BaseColor 只用平均色")
     ap.add_argument("--min-part-ratio", type=float, default=0.002)
     ap.add_argument("--save-blend", action="store_true")
     return ap.parse_args(argv)
@@ -611,7 +693,8 @@ def main() -> int:
         step_scale_pivot(high, a.target_height_m)
         low = step_decimate(high, a.target_tris)
         step_uv(low, a.uv_margin)
-        REPORT["bake"] = step_bake(high, low, out, a.texture_size, a.bake_samples, a.concept)
+        REPORT["bake"] = step_bake(high, low, out, a.texture_size, a.bake_samples, a.concept,
+                                    a.min_proj_iou)
         ucx = step_collision(low, a.name, a.collision, a.max_hulls)
         # 烘焙用的临时材质换成一个干净的槽，LOD 也从它复制 —— 否则 LOD 文件会多带一个材质槽（P1 MESH-016）
         low.name = low.data.name = a.name

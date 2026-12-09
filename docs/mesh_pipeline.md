@@ -40,7 +40,7 @@ slate tick 轮询 ←── GET /jobs/{id}
 | 决定 | 备选方案 | 为什么 |
 |---|---|---|
 | **Hunyuan3D-2mini-turbo，只用形体模型** | Hunyuan3D-2.1 + Paint；TRELLIS；云 API | 8 GB 卡只放得下 mini 的形体模型（加上自写 offload，峰值 2.45 GB）。Paint 要 16 GB 以上。作者决定全部本地，不接云 API。大显存机器换模型只需改档位配置，或用远程 meshgen |
-| **贴图：概念图正面投影 → 烘焙到低模** | Hunyuan Paint 多视角贴图；ComfyUI 再画一遍 | 零显存、确定性强，正面效果好；缺点见第 5 节。接口留好了，以后换 Paint 只替换 `bake` 里 BaseColor 的来源（`basecolor_source` 字段已经区分了 mesh_texture / concept_projection / flat_grey） |
+| **贴图：概念图正面投影（只投朝向且可见的面）→ 烘焙到低模** | Hunyuan Paint 多视角贴图；ComfyUI 再画一遍 | 零显存、确定性强，正面效果好；背面和侧面只有平均色，见第 5 节。接口留好了，以后换 Paint 只替换 `bake` 里 BaseColor 的来源（`basecolor_source` 字段已经区分了 mesh_texture / concept_projection / flat_grey） |
 | Blender **无头容器 + 标准库 HTTP worker** | 在 orchestrator 镜像里装 Blender；用 bpy 模块（pip） | Blender 官方 tarball 版本固定（4.2.9 LTS），和 orchestrator 依赖互不干扰。worker 只用标准库，不需要 FastAPI，镜像 1.7 GB |
 | **减面用 Collapse（Decimate 修改器）**，减到目标面数 | Quadric 外部库；QuadriFlow 重拓扑 | Blender 自带、稳定、速度快（20 万 → 5000 面约 3 s）。QuadriFlow 出四边面更好看，但在生成模型的非流形网格上经常失败 |
 | UV：**Smart UV Project + Pack Islands** | xatlas；保留生成模型的 UV | 生成的网格没有 UV；Smart UV 自带，2500–5000 面只要 0.05 s。代价是岛多、利用率低（实测覆盖率 26–38%），见第 5 节 |
@@ -183,23 +183,40 @@ docker exec artflow-orchestrator-1 python -m app.p3_acceptance
 - **修复**：投影前用 push-pull 金字塔把透明区域填成最近的前景色（`process_mesh.py::_push_pull_fill`）。修复后近黑像素降到 0.1% / 0.0% / 1.4%。
 - **防回归**：orchestrator 的 `texture_pack` 步骤会把 BaseColor 的近黑占比写进耗时 note，超过 20% 时标注「偏高」。
 
-### 失败案例 2（未解决）：带开孔物体的底色错位
+### 失败案例 2（已缓解）：底色错位
 
-- **现象**：板条椅的剪影和概念图 IoU 只有 0.43，Blender 打出告警。
-  - 形体没问题：椅腿之间、靠背下方的开孔都保留了。
-  - 底色错位：椅腿和靠背侧面采到了相邻的颜色或背景填充色。
-- **原因**：单张三分之四视角的概念图，加上正面平行投影，细长部件在两个视角下的位置偏差，比部件本身还宽。
-- **规避**：
-  - 概念图用正视图（prompt 加 `front view, orthographic`）。
-  - 或者对这类物体只用 `flat_grey` 底色 + 法线 / AO，再交给美术上色。
-  - 根本解法是多视角贴图（第 6 节）。
+- **现象**：
+  - 板条椅的剪影和概念图 IoU 只有 0.39–0.43，Blender 打出告警；椅腿和靠背侧面采到了相邻的颜色或背景填充色。
+  - 2026-12-09 把全部生成资产摆进演示地图后，作者发现大多数模型都有「贴图偏移」：宝箱盖子拉成条纹、弹药箱背面是正面的镜像、武器架后排的剑拿到了前排的颜色。
+- **原因**：一张三分之四视角的概念图，正面平行**穿透**投影到整个模型上。
+  - 背面得到镜像的正面颜色，侧面（掠射角）被拉成条纹。
+  - 被前面部件挡住的部分拿到的是前面那个部件的颜色。
+  - 视角本身对不上：细长部件在两个视角下的位置偏差比部件本身还宽。
+- **排查**：先怀疑投影方向选错了（现在只在 ±X / ±Y 四个方向里按剪影 IoU 选）。在 blender 容器里对 6 个模型做了 yaw 0–360°、俯仰 0–45° 的全搜索：最佳角度每个模型都不一样（220°、290°、50°、110°……），4 个模型的最佳结果反而低于现在的四选一。结论：Hunyuan3D 输出没有统一的「概念图相机」约定，靠调投影角度修不好。
+- **修复（两处一起做）**：
+  - **B：只投朝向观察者且可见的面**（`process_mesh.py::projection_weights`）。顶点法线与观察方向的夹角余弦在 0.2–0.55 之间平滑过渡；朝向观察者的顶点再向观察者打一条射线（BVHTree），被自身挡住的权重为 0。其余部分用概念图前景的平均色，细节靠法线 / AO。IoU 低于 `--min-proj-iou`（默认 0.5）时整件只用平均色（`projection_mode=fallback_only`），不投错位的色块。
+  - **A：概念图改成正视图**：所有给图生 3D 用的提示词（P6 `PROP_HINT`、基准 `style_suffix`、P3 验收 / 冒烟）把 `three-quarter view` 换成 `front view, straight-on orthographic, eye level`，P6 负面词加 `three-quarter view, angled view, isometric, top-down view`。
+- **复测**（`benchmarks/results/p7/p7_frontview_ab`，s01 / m02 / c01 / c04，同 seed，office 机器）：
+
+  | 道具 | 旧 IoU（三分之四视角） | 新 IoU（正视图） | 新投影模式 | 投到概念图颜色的顶点占比 | 被遮挡剔除 |
+  |---|---|---|---|---|---|
+  | AmmoCrate | 0.773 | 0.730 | facing_visible | 19.1% | 6.9% |
+  | TreasureChest | 0.750 | 0.834 | facing_visible | 19.5% | 6.8% |
+  | SlatChair | 0.389 | 0.403 | fallback_only | 0% | — |
+  | WeaponRack | 0.677 | 0.526 | facing_visible | 30.2% | 0.5% |
+
+  - 4 个都一次通过，没有重试（旧基准里 SlatChair 重试 2 次仍失败）。
+  - 目视：背面镜像、侧面条纹、遮挡串色都消失了；正面细节保留。代价是背面和侧面变成单色，看起来「素」。
+  - **A 只部分奏效**：SDXL 不总听视角提示词，弹药箱的概念图仍然是三分之四视角；IoU 有升有降（WeaponRack 新概念图里的剑向两侧张开，模型没完全复现）。B 是主要改进。
+  - TreasureChest 新模型最长边 ≤ 60 cm，被 P1 归为 prop_small，5000 面超了 3000 面预算（MESH-001 报错）。这是基准参数的问题，不是投影的问题：m02 的 `target_tris` 应按小件给 3000。
+- **剩余问题**：背面和侧面只有平均色，需要美术上色或多视角贴图（第 6 节）才能根治。
 
 ### 其他已知限制
 
 - **有机物细节**：5000 面时，树桩的细根被合并，切面感明显。根须这类细长结构，要么提高面数预算（P1 中型道具上限 10000），要么接受它只适合中远景。
 - **硬表面倒角**：2500 面下，面板缝和螺栓主要靠法线贴图表现，近看轮廓偏圆。
 - **UV 利用率低**：Smart UV 在生成网格上切出几百个小岛，覆盖率只有 26–38%，贴图有效分辨率大约打了对折。
-- **背面颜色是镜像的**：投影穿透整个物体，背面得到正面颜色的镜像，侧面会被拉伸。
+- **背面和侧面只有平均色**：概念图只投到朝向观察者且可见的面（见失败案例 2）；2026-12-09 之前生成的模型仍是旧的穿透投影（背面镜像、侧面拉伸），需要的话按同参数重跑。
 - **凸分解上限**：凸包数受 P1 的 `max_convex_hulls=8` 限制。椅子这类物体的细腿和板条会被合并成较粗的块，适合阻挡和放置，不适合精确的穿越碰撞。这一点没有逐个凸包核对过。
 - **撤销范围**：
   - 「贴图设置 / MI / 材质槽 / metadata」在一个事务里，Ctrl+Z 能撤销，Redo 能恢复（`-Phase P3` 自测覆盖）。

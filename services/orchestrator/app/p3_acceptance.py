@@ -20,7 +20,7 @@ import httpx
 from .p2_smoke import BASE, wait
 from .p3_smoke import summarize
 
-STYLE = (", game prop, single object, centered, whole object in view, three-quarter front view, "
+STYLE = (", game prop, single object, centered, whole object in view, front view, straight-on orthographic, eye level, "
          "plain white background, soft even studio lighting, no cast shadow")
 
 CASES = [

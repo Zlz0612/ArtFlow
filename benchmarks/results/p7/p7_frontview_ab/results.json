@@ -1,0 +1,469 @@
+{
+  "run_id": "p7_frontview_ab",
+  "set": "props_20.yaml",
+  "started_at": "2026-12-09T02:56:59.330560+00:00",
+  "machine": "office",
+  "profile": "unknown",
+  "gpu": {
+    "name": "unknown",
+    "vram_mb": 0
+  },
+  "orchestrator": "0.7.1",
+  "meshgen": {
+    "backend": "hunyuan3d-2mini:hunyuan3d-dit-v2-mini-turbo",
+    "offload": "module",
+    "url": "http://meshgen:8190"
+  },
+  "retry": {
+    "max_retries": 2,
+    "min_iou": 0.4
+  },
+  "baseline_estimate": {
+    "source": "简历草稿中的目标值「约 3 小时」，未经测量",
+    "minutes": {
+      "simple": 180,
+      "medium": 180,
+      "complex": 180
+    }
+  },
+  "props": [
+    {
+      "id": "c01",
+      "tier": "complex",
+      "asset": "SlatChair",
+      "anchor": "p3",
+      "params": {
+        "target_height_m": 1.0,
+        "target_tris": 5000,
+        "collision": "decomp",
+        "max_hulls": 8
+      },
+      "ok": true,
+      "retries": 0,
+      "first_pass": true,
+      "concept_job": "concept_txt_20261209_030138_472b8a",
+      "mesh_job": "mesh_20261209_030242_0e9adb",
+      "seed": 7,
+      "quality": {
+        "iou": 0.403,
+        "tris": 5000,
+        "bbox_m": [
+          0.4835,
+          0.553,
+          1.0014
+        ],
+        "uv_coverage": 0.2755,
+        "uv_overlap": 0.0,
+        "lod_tris": [
+          5000,
+          2500,
+          1250
+        ],
+        "warnings": [
+          "模型剪影与概念图对不上（IoU=0.40），投影颜色可能错位",
+          "投影 IoU 0.40 < 0.5，不投概念图，BaseColor 只用概念图平均色"
+        ]
+      },
+      "server_steps_s": {
+        "preflight": 0.257,
+        "comfyui_generate": 62.742,
+        "download_outputs": 0.035,
+        "write_exchange": 0.092,
+        "meshgen_generate": 36.925,
+        "meshgen_download": 0.097,
+        "blender_process": 26.742,
+        "texture_pack": 0.483
+      },
+      "server_s": 127.37,
+      "wall_s": 130.5,
+      "attempts": [
+        {
+          "seed": 7,
+          "concept_job": "concept_txt_20261209_030138_472b8a",
+          "concept_status": "done",
+          "concept_steps": {
+            "queue_wait": 0.006,
+            "preflight": 0.181,
+            "comfyui_generate": 62.742,
+            "download_outputs": 0.035,
+            "write_exchange": 0.017
+          },
+          "mesh_job": "mesh_20261209_030242_0e9adb",
+          "mesh_status": "done",
+          "mesh_steps": {
+            "queue_wait": 0.006,
+            "preflight": 0.076,
+            "meshgen_generate": 36.925,
+            "meshgen_download": 0.097,
+            "blender_process": 26.742,
+            "texture_pack": 0.483,
+            "write_exchange": 0.075
+          },
+          "meshgen_note": "hunyuan3d-2mini:hunyuan3d-dit-v2-mini-turbo faces=192504 bg=rembg:1.2s load=28.17s gen=6.58s post=0.57s export=0.03s offload=module peak_alloc=2452MB peak_reserved=2590MB device_used_after=2852MB",
+          "ok": true,
+          "reason": "",
+          "quality": {
+            "iou": 0.403,
+            "tris": 5000,
+            "bbox_m": [
+              0.4835,
+              0.553,
+              1.0014
+            ],
+            "uv_coverage": 0.2755,
+            "uv_overlap": 0.0,
+            "lod_tris": [
+              5000,
+              2500,
+              1250
+            ],
+            "warnings": [
+              "模型剪影与概念图对不上（IoU=0.40），投影颜色可能错位",
+              "投影 IoU 0.40 < 0.5，不投概念图，BaseColor 只用概念图平均色"
+            ]
+          },
+          "wall_s": 130.5
+        }
+      ],
+      "ue": {
+        "steps_s": {
+          "ue_fetch": 0.34,
+          "ue_import": 1.928
+        },
+        "imported_at": "2026-12-09T03:09:02.830+00:00",
+        "assets": [
+          "/Game/ArtFlow/Generated/20261209/mesh_20261209_030242_0e9adb/SM_SlatChair",
+          "/Game/ArtFlow/Generated/20261209/mesh_20261209_030242_0e9adb/MI_SlatChair",
+          "/Game/ArtFlow/Generated/20261209/mesh_20261209_030242_0e9adb/T_SlatChair_D",
+          "/Game/ArtFlow/Generated/20261209/mesh_20261209_030242_0e9adb/T_SlatChair_N",
+          "/Game/ArtFlow/Generated/20261209/mesh_20261209_030242_0e9adb/T_SlatChair_ORM"
+        ],
+        "mesh": "/Game/ArtFlow/Generated/20261209/mesh_20261209_030242_0e9adb/SM_SlatChair"
+      }
+    },
+    {
+      "id": "c04",
+      "tier": "complex",
+      "asset": "WeaponRack",
+      "anchor": null,
+      "params": {
+        "target_height_m": 1.6,
+        "target_tris": 8000,
+        "collision": "decomp",
+        "max_hulls": 8
+      },
+      "ok": true,
+      "retries": 0,
+      "first_pass": true,
+      "concept_job": "concept_txt_20261209_030348_40d25c",
+      "mesh_job": "mesh_20261209_030735_eb6f13",
+      "seed": 7,
+      "quality": {
+        "iou": 0.526,
+        "tris": 8000,
+        "bbox_m": [
+          1.327,
+          0.5728,
+          1.6
+        ],
+        "uv_coverage": 0.3889,
+        "uv_overlap": 0.0,
+        "lod_tris": [
+          8000,
+          4000,
+          2000
+        ],
+        "warnings": []
+      },
+      "server_steps_s": {
+        "preflight": 0.32,
+        "comfyui_generate": 224.541,
+        "download_outputs": 0.035,
+        "write_exchange": 0.075,
+        "meshgen_generate": 39.174,
+        "meshgen_download": 0.114,
+        "blender_process": 40.811,
+        "texture_pack": 0.479
+      },
+      "server_s": 305.55,
+      "wall_s": 309.0,
+      "attempts": [
+        {
+          "seed": 7,
+          "concept_job": "concept_txt_20261209_030348_40d25c",
+          "concept_status": "done",
+          "concept_steps": {
+            "queue_wait": 0.006,
+            "preflight": 0.247,
+            "comfyui_generate": 224.541,
+            "download_outputs": 0.035,
+            "write_exchange": 0.017
+          },
+          "mesh_job": "mesh_20261209_030735_eb6f13",
+          "mesh_status": "done",
+          "mesh_steps": {
+            "queue_wait": 0.006,
+            "preflight": 0.073,
+            "meshgen_generate": 39.174,
+            "meshgen_download": 0.114,
+            "blender_process": 40.811,
+            "texture_pack": 0.479,
+            "write_exchange": 0.058
+          },
+          "meshgen_note": "hunyuan3d-2mini:hunyuan3d-dit-v2-mini-turbo faces=200000 bg=flood:0.7s load=30.16s gen=5.59s post=1.79s export=0.03s offload=module peak_alloc=2452MB peak_reserved=2590MB device_used_after=2852MB",
+          "ok": true,
+          "reason": "",
+          "quality": {
+            "iou": 0.526,
+            "tris": 8000,
+            "bbox_m": [
+              1.327,
+              0.5728,
+              1.6
+            ],
+            "uv_coverage": 0.3889,
+            "uv_overlap": 0.0,
+            "lod_tris": [
+              8000,
+              4000,
+              2000
+            ],
+            "warnings": []
+          },
+          "wall_s": 309.0
+        }
+      ],
+      "ue": {
+        "steps_s": {
+          "ue_fetch": 0.353,
+          "ue_import": 1.867
+        },
+        "imported_at": "2026-12-09T03:09:05.102+00:00",
+        "assets": [
+          "/Game/ArtFlow/Generated/20261209/mesh_20261209_030735_eb6f13/SM_WeaponRack",
+          "/Game/ArtFlow/Generated/20261209/mesh_20261209_030735_eb6f13/MI_WeaponRack",
+          "/Game/ArtFlow/Generated/20261209/mesh_20261209_030735_eb6f13/T_WeaponRack_D",
+          "/Game/ArtFlow/Generated/20261209/mesh_20261209_030735_eb6f13/T_WeaponRack_N",
+          "/Game/ArtFlow/Generated/20261209/mesh_20261209_030735_eb6f13/T_WeaponRack_ORM"
+        ],
+        "mesh": "/Game/ArtFlow/Generated/20261209/mesh_20261209_030735_eb6f13/SM_WeaponRack"
+      }
+    },
+    {
+      "id": "m02",
+      "tier": "medium",
+      "asset": "TreasureChest",
+      "anchor": null,
+      "params": {
+        "target_height_m": 0.6,
+        "target_tris": 5000,
+        "collision": "box"
+      },
+      "ok": true,
+      "retries": 0,
+      "first_pass": true,
+      "concept_job": "concept_txt_20261209_025941_a92947",
+      "mesh_job": "mesh_20261209_030020_6443e0",
+      "seed": 7,
+      "quality": {
+        "iou": 0.834,
+        "tris": 5000,
+        "bbox_m": [
+          0.5527,
+          0.4481,
+          0.6
+        ],
+        "uv_coverage": 0.4198,
+        "uv_overlap": 0.0002,
+        "lod_tris": [
+          5000,
+          2500,
+          1250
+        ],
+        "warnings": []
+      },
+      "server_steps_s": {
+        "preflight": 0.245,
+        "comfyui_generate": 37.449,
+        "download_outputs": 0.038,
+        "write_exchange": 0.069,
+        "meshgen_generate": 60.405,
+        "meshgen_download": 0.098,
+        "blender_process": 16.322,
+        "texture_pack": 0.604
+      },
+      "server_s": 115.23,
+      "wall_s": 116.4,
+      "attempts": [
+        {
+          "seed": 7,
+          "concept_job": "concept_txt_20261209_025941_a92947",
+          "concept_status": "done",
+          "concept_steps": {
+            "queue_wait": 0.006,
+            "preflight": 0.171,
+            "comfyui_generate": 37.449,
+            "download_outputs": 0.038,
+            "write_exchange": 0.016
+          },
+          "mesh_job": "mesh_20261209_030020_6443e0",
+          "mesh_status": "done",
+          "mesh_steps": {
+            "queue_wait": 0.005,
+            "preflight": 0.074,
+            "meshgen_generate": 60.405,
+            "meshgen_download": 0.098,
+            "blender_process": 16.322,
+            "texture_pack": 0.604,
+            "write_exchange": 0.053
+          },
+          "meshgen_note": "hunyuan3d-2mini:hunyuan3d-dit-v2-mini-turbo faces=200000 bg=rembg:1.52s load=38.34s gen=6.22s post=12.14s export=0.04s offload=module peak_alloc=2452MB peak_reserved=2590MB device_used_after=2892MB",
+          "ok": true,
+          "reason": "",
+          "quality": {
+            "iou": 0.834,
+            "tris": 5000,
+            "bbox_m": [
+              0.5527,
+              0.4481,
+              0.6
+            ],
+            "uv_coverage": 0.4198,
+            "uv_overlap": 0.0002,
+            "lod_tris": [
+              5000,
+              2500,
+              1250
+            ],
+            "warnings": []
+          },
+          "wall_s": 116.4
+        }
+      ],
+      "ue": {
+        "steps_s": {
+          "ue_fetch": 0.035,
+          "ue_import": 1.648
+        },
+        "imported_at": "2026-12-09T03:09:06.858+00:00",
+        "assets": [
+          "/Game/ArtFlow/Generated/20261209/mesh_20261209_030020_6443e0/SM_TreasureChest",
+          "/Game/ArtFlow/Generated/20261209/mesh_20261209_030020_6443e0/MI_TreasureChest",
+          "/Game/ArtFlow/Generated/20261209/mesh_20261209_030020_6443e0/T_TreasureChest_D",
+          "/Game/ArtFlow/Generated/20261209/mesh_20261209_030020_6443e0/T_TreasureChest_N",
+          "/Game/ArtFlow/Generated/20261209/mesh_20261209_030020_6443e0/T_TreasureChest_ORM"
+        ],
+        "mesh": "/Game/ArtFlow/Generated/20261209/mesh_20261209_030020_6443e0/SM_TreasureChest"
+      }
+    },
+    {
+      "id": "s01",
+      "tier": "simple",
+      "asset": "AmmoCrate",
+      "anchor": "p3",
+      "params": {
+        "target_height_m": 0.6,
+        "target_tris": 2500,
+        "collision": "box"
+      },
+      "ok": true,
+      "retries": 0,
+      "first_pass": true,
+      "concept_job": "concept_txt_20261209_025659_abf828",
+      "mesh_job": "mesh_20261209_025739_3cb34a",
+      "seed": 7,
+      "quality": {
+        "iou": 0.73,
+        "tris": 2500,
+        "bbox_m": [
+          0.5331,
+          0.7095,
+          0.599
+        ],
+        "uv_coverage": 0.4299,
+        "uv_overlap": 0.0003,
+        "lod_tris": [
+          2500,
+          1250,
+          624
+        ],
+        "warnings": []
+      },
+      "server_steps_s": {
+        "preflight": 0.25,
+        "comfyui_generate": 38.476,
+        "download_outputs": 0.026,
+        "write_exchange": 0.08,
+        "meshgen_generate": 104.624,
+        "meshgen_download": 0.122,
+        "blender_process": 16.319,
+        "texture_pack": 0.601
+      },
+      "server_s": 160.5,
+      "wall_s": 162.5,
+      "attempts": [
+        {
+          "seed": 7,
+          "concept_job": "concept_txt_20261209_025659_abf828",
+          "concept_status": "done",
+          "concept_steps": {
+            "queue_wait": 0.007,
+            "preflight": 0.167,
+            "comfyui_generate": 38.476,
+            "download_outputs": 0.026,
+            "write_exchange": 0.017
+          },
+          "mesh_job": "mesh_20261209_025739_3cb34a",
+          "mesh_status": "done",
+          "mesh_steps": {
+            "queue_wait": 0.007,
+            "preflight": 0.083,
+            "meshgen_generate": 104.624,
+            "meshgen_download": 0.122,
+            "blender_process": 16.319,
+            "texture_pack": 0.601,
+            "write_exchange": 0.063
+          },
+          "meshgen_note": "hunyuan3d-2mini:hunyuan3d-dit-v2-mini-turbo faces=200000 bg=rembg:2.54s load=70.13s gen=12.79s post=16.74s export=0.05s offload=module peak_alloc=2452MB peak_reserved=2590MB device_used_after=2892MB",
+          "ok": true,
+          "reason": "",
+          "quality": {
+            "iou": 0.73,
+            "tris": 2500,
+            "bbox_m": [
+              0.5331,
+              0.7095,
+              0.599
+            ],
+            "uv_coverage": 0.4299,
+            "uv_overlap": 0.0003,
+            "lod_tris": [
+              2500,
+              1250,
+              624
+            ],
+            "warnings": []
+          },
+          "wall_s": 162.5
+        }
+      ],
+      "ue": {
+        "steps_s": {
+          "ue_fetch": 0.072,
+          "ue_import": 1.589
+        },
+        "imported_at": "2026-12-09T03:09:08.620+00:00",
+        "assets": [
+          "/Game/ArtFlow/Generated/20261209/mesh_20261209_025739_3cb34a/SM_AmmoCrate",
+          "/Game/ArtFlow/Generated/20261209/mesh_20261209_025739_3cb34a/MI_AmmoCrate",
+          "/Game/ArtFlow/Generated/20261209/mesh_20261209_025739_3cb34a/T_AmmoCrate_D",
+          "/Game/ArtFlow/Generated/20261209/mesh_20261209_025739_3cb34a/T_AmmoCrate_N",
+          "/Game/ArtFlow/Generated/20261209/mesh_20261209_025739_3cb34a/T_AmmoCrate_ORM"
+        ],
+        "mesh": "/Game/ArtFlow/Generated/20261209/mesh_20261209_025739_3cb34a/SM_AmmoCrate"
+      }
+    }
+  ],
+  "superseded": [],
+  "ended_at": "2026-12-09T03:08:58.073002+00:00"
+}

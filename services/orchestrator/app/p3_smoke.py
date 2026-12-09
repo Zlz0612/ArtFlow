@@ -19,7 +19,7 @@ import httpx
 from .p2_smoke import BASE, wait
 
 SMOKE_PROMPT = ("a single wooden barrel with iron hoops, game prop, centered, whole object in view, "
-                "three-quarter front view, plain white background, soft studio lighting, no shadow")
+                "front view, straight-on orthographic, eye level, plain white background, soft studio lighting, no shadow")
 
 
 def summarize(job: dict) -> dict:

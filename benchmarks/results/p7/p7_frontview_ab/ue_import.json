@@ -1,0 +1,195 @@
+{
+  "status": "finished",
+  "run_id": "p7_frontview_ab",
+  "n": 4,
+  "done": 4,
+  "results": [
+    {
+      "id": "c01",
+      "asset": "SlatChair",
+      "mesh_job": "mesh_20261209_030242_0e9adb",
+      "ok": true,
+      "error": "",
+      "steps_s": {
+        "ue_fetch": 0.34,
+        "ue_import": 1.928
+      },
+      "mesh": "/Game/ArtFlow/Generated/20261209/mesh_20261209_030242_0e9adb/SM_SlatChair",
+      "folder": "/Game/ArtFlow/Generated/20261209/mesh_20261209_030242_0e9adb",
+      "assets": [
+        "/Game/ArtFlow/Generated/20261209/mesh_20261209_030242_0e9adb/SM_SlatChair",
+        "/Game/ArtFlow/Generated/20261209/mesh_20261209_030242_0e9adb/MI_SlatChair",
+        "/Game/ArtFlow/Generated/20261209/mesh_20261209_030242_0e9adb/T_SlatChair_D",
+        "/Game/ArtFlow/Generated/20261209/mesh_20261209_030242_0e9adb/T_SlatChair_N",
+        "/Game/ArtFlow/Generated/20261209/mesh_20261209_030242_0e9adb/T_SlatChair_ORM"
+      ],
+      "lod_tris": [
+        5000,
+        2500,
+        1250
+      ],
+      "collision": {
+        "convex": 8,
+        "simple": 0
+      },
+      "size_cm": [
+        48.4,
+        55.3,
+        100.1
+      ],
+      "import_steps_s": {
+        "textures": 0.11,
+        "mesh": 0.6,
+        "lods": 0.55
+      },
+      "validation_counts": {
+        "error": 0,
+        "warning": 0,
+        "info": 0
+      },
+      "validation_issues": [],
+      "report": "E:\\UEProject\\ArtFlow\\ue\\ArtFlowDemo\\Saved\\ArtFlow\\Reports\\p3_mesh_20261209_030242_0e9adb.html"
+    },
+    {
+      "id": "c04",
+      "asset": "WeaponRack",
+      "mesh_job": "mesh_20261209_030735_eb6f13",
+      "ok": true,
+      "error": "",
+      "steps_s": {
+        "ue_fetch": 0.353,
+        "ue_import": 1.867
+      },
+      "mesh": "/Game/ArtFlow/Generated/20261209/mesh_20261209_030735_eb6f13/SM_WeaponRack",
+      "folder": "/Game/ArtFlow/Generated/20261209/mesh_20261209_030735_eb6f13",
+      "assets": [
+        "/Game/ArtFlow/Generated/20261209/mesh_20261209_030735_eb6f13/SM_WeaponRack",
+        "/Game/ArtFlow/Generated/20261209/mesh_20261209_030735_eb6f13/MI_WeaponRack",
+        "/Game/ArtFlow/Generated/20261209/mesh_20261209_030735_eb6f13/T_WeaponRack_D",
+        "/Game/ArtFlow/Generated/20261209/mesh_20261209_030735_eb6f13/T_WeaponRack_N",
+        "/Game/ArtFlow/Generated/20261209/mesh_20261209_030735_eb6f13/T_WeaponRack_ORM"
+      ],
+      "lod_tris": [
+        8000,
+        4000,
+        2000
+      ],
+      "collision": {
+        "convex": 8,
+        "simple": 0
+      },
+      "size_cm": [
+        132.7,
+        57.3,
+        160.0
+      ],
+      "import_steps_s": {
+        "textures": 0.1,
+        "mesh": 0.42,
+        "lods": 0.77
+      },
+      "validation_counts": {
+        "error": 0,
+        "warning": 0,
+        "info": 0
+      },
+      "validation_issues": [],
+      "report": "E:\\UEProject\\ArtFlow\\ue\\ArtFlowDemo\\Saved\\ArtFlow\\Reports\\p3_mesh_20261209_030735_eb6f13.html"
+    },
+    {
+      "id": "m02",
+      "asset": "TreasureChest",
+      "mesh_job": "mesh_20261209_030020_6443e0",
+      "ok": true,
+      "error": "",
+      "steps_s": {
+        "ue_fetch": 0.035,
+        "ue_import": 1.648
+      },
+      "mesh": "/Game/ArtFlow/Generated/20261209/mesh_20261209_030020_6443e0/SM_TreasureChest",
+      "folder": "/Game/ArtFlow/Generated/20261209/mesh_20261209_030020_6443e0",
+      "assets": [
+        "/Game/ArtFlow/Generated/20261209/mesh_20261209_030020_6443e0/SM_TreasureChest",
+        "/Game/ArtFlow/Generated/20261209/mesh_20261209_030020_6443e0/MI_TreasureChest",
+        "/Game/ArtFlow/Generated/20261209/mesh_20261209_030020_6443e0/T_TreasureChest_D",
+        "/Game/ArtFlow/Generated/20261209/mesh_20261209_030020_6443e0/T_TreasureChest_N",
+        "/Game/ArtFlow/Generated/20261209/mesh_20261209_030020_6443e0/T_TreasureChest_ORM"
+      ],
+      "lod_tris": [
+        5000,
+        2500,
+        1250
+      ],
+      "collision": {
+        "convex": 1,
+        "simple": 0
+      },
+      "size_cm": [
+        55.3,
+        44.8,
+        60.0
+      ],
+      "import_steps_s": {
+        "textures": 0.09,
+        "mesh": 0.41,
+        "lods": 0.63
+      },
+      "validation_counts": {
+        "error": 1,
+        "warning": 0,
+        "info": 0
+      },
+      "validation_issues": [
+        "error MESH-001 SM_TreasureChest.SM_TreasureChest: LOD0 5000 三角面，超过 prop_small 档预算 3000（档位来源：size）"
+      ],
+      "report": "E:\\UEProject\\ArtFlow\\ue\\ArtFlowDemo\\Saved\\ArtFlow\\Reports\\p3_mesh_20261209_030020_6443e0.html"
+    },
+    {
+      "id": "s01",
+      "asset": "AmmoCrate",
+      "mesh_job": "mesh_20261209_025739_3cb34a",
+      "ok": true,
+      "error": "",
+      "steps_s": {
+        "ue_fetch": 0.072,
+        "ue_import": 1.589
+      },
+      "mesh": "/Game/ArtFlow/Generated/20261209/mesh_20261209_025739_3cb34a/SM_AmmoCrate",
+      "folder": "/Game/ArtFlow/Generated/20261209/mesh_20261209_025739_3cb34a",
+      "assets": [
+        "/Game/ArtFlow/Generated/20261209/mesh_20261209_025739_3cb34a/SM_AmmoCrate",
+        "/Game/ArtFlow/Generated/20261209/mesh_20261209_025739_3cb34a/MI_AmmoCrate",
+        "/Game/ArtFlow/Generated/20261209/mesh_20261209_025739_3cb34a/T_AmmoCrate_D",
+        "/Game/ArtFlow/Generated/20261209/mesh_20261209_025739_3cb34a/T_AmmoCrate_N",
+        "/Game/ArtFlow/Generated/20261209/mesh_20261209_025739_3cb34a/T_AmmoCrate_ORM"
+      ],
+      "lod_tris": [
+        2500,
+        1250,
+        624
+      ],
+      "collision": {
+        "convex": 1,
+        "simple": 0
+      },
+      "size_cm": [
+        53.3,
+        70.9,
+        59.9
+      ],
+      "import_steps_s": {
+        "textures": 0.11,
+        "mesh": 0.4,
+        "lods": 0.48
+      },
+      "validation_counts": {
+        "error": 0,
+        "warning": 0,
+        "info": 0
+      },
+      "validation_issues": [],
+      "report": "E:\\UEProject\\ArtFlow\\ue\\ArtFlowDemo\\Saved\\ArtFlow\\Reports\\p3_mesh_20261209_025739_3cb34a.html"
+    }
+  ],
+  "error": null
+}

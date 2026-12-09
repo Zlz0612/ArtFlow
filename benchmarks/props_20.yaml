@@ -17,7 +17,7 @@
 version: 1
 
 # 每条 prompt 后面都接这一段：白底、居中、完整入画，图生 3D 才好抠图、投影
-style_suffix: ", game prop, single object, centered, whole object in view, three-quarter front view, plain white background, soft even studio lighting, no cast shadow"
+style_suffix: ", game prop, single object, centered, whole object in view, front view, straight-on orthographic, eye level, plain white background, soft even studio lighting, no cast shadow"
 
 defaults:
   seed: 7               # 固定 seed，重跑可复现；重试时按 seed + 1000 × 第几次 换种子

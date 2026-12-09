@@ -31,7 +31,7 @@ from . import client, generate
 RESULT_FILE = os.path.join(unreal.Paths.project_saved_dir(), "ArtFlow", "p3_selftest.json")
 SEED, TARGET_TRIS, HEIGHT_M, LODS = 20261208, 3000, 1.0, [0.5, 0.25]
 SMOKE_PROMPT = ("a single wooden barrel with iron hoops, game prop, centered, whole object in view, "
-                "three-quarter front view, plain white background, soft studio lighting, no shadow")
+                "front view, straight-on orthographic, eye level, plain white background, soft studio lighting, no shadow")
 _STATE: dict = {}
 
 

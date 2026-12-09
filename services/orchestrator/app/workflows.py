@@ -214,9 +214,11 @@ X_IPA_LOADER, X_CLIPV, X_IPA, X_LATENT, X_SAMPLER, X_SAVE = "30", "31", "32", "4
 
 # 批量出的是「道具概念图」，后面要能直接喂给 P3 图生 3D：单个物体、居中、完整、纯色背景
 PROP_HINT = ("game prop concept art, single isolated object, centered, full object in frame, "
-             "three-quarter view, plain light grey background, soft studio lighting, ")
+             "front view, straight-on orthographic, eye level, plain light grey background, soft studio lighting, ")
 PROP_NEGATIVE = ("blurry, low quality, watermark, text, signature, cropped, cut off, multiple objects, "
-                 "scene, room, environment, people, hands, busy background")
+                 "scene, room, environment, people, hands, busy background, "
+                 # 图生 3D 之后要把概念图正面平行投影到模型上，斜视角会让颜色错位（mesh_pipeline.md 第 5 节）
+                 "three-quarter view, angled view, isometric, top-down view")
 
 
 class ConceptTxtParams(BaseModel):

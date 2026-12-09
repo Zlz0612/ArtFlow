@@ -1,0 +1,5 @@
+﻿prop_id,tier,asset,mesh_job,ue_mesh,manual_fix_min,usable,fixed_what
+c01,complex,SlatChair,mesh_20261209_030242_0e9adb,/Game/ArtFlow/Generated/20261209/mesh_20261209_030242_0e9adb/SM_SlatChair,,,
+c04,complex,WeaponRack,mesh_20261209_030735_eb6f13,/Game/ArtFlow/Generated/20261209/mesh_20261209_030735_eb6f13/SM_WeaponRack,,,
+m02,medium,TreasureChest,mesh_20261209_030020_6443e0,/Game/ArtFlow/Generated/20261209/mesh_20261209_030020_6443e0/SM_TreasureChest,,,
+s01,simple,AmmoCrate,mesh_20261209_025739_3cb34a,/Game/ArtFlow/Generated/20261209/mesh_20261209_025739_3cb34a/SM_AmmoCrate,,,
