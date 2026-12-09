@@ -58,6 +58,8 @@ class FakeComfy:
         self.uploads: list[tuple[str, str]] = []
         self.freed = 0
         self.interrupted = False
+        self.prompt_state = "running"   # p1 在 ComfyUI 队列里的位置：running / pending
+        self.deleted: list[str] = []
         self.out_png = png(64, 64, tileable=True)
 
     def handler(self, request: httpx.Request) -> httpx.Response:
@@ -81,7 +83,7 @@ class FakeComfy:
             self.submitted.append(json.loads(request.content)["prompt"])
             return httpx.Response(200, json={"prompt_id": "p1", "node_errors": {}})
         if path == "/history/p1":
-            if self.hang and not self.interrupted:
+            if self.hang and not self.interrupted and not self.deleted:
                 return httpx.Response(200, json={})
             err = self.fail or self.interrupted
             return httpx.Response(200, json={"p1": {
@@ -95,7 +97,18 @@ class FakeComfy:
             self.freed += 1
             return httpx.Response(200)
         if path == "/interrupt":
-            self.interrupted = True
+            # 和真 ComfyUI 一样：/interrupt 只打断正在执行的那个，排队中的 p1 不受影响
+            self.interrupted = self.interrupted or self.prompt_state == "running"
+            return httpx.Response(200)
+        if path == "/queue" and request.method == "GET":
+            item = [0, "p1", {}, {}, []]
+            # 已有结果（成功 / 失败 / 被打断）的 prompt 不在队列里，和真 ComfyUI 一致
+            live = self.submitted and self.hang and not self.deleted and not self.interrupted
+            return httpx.Response(200, json={
+                "queue_running": [item] if live and self.prompt_state == "running" else [],
+                "queue_pending": [item] if live and self.prompt_state == "pending" else []})
+        if path == "/queue" and request.method == "POST":
+            self.deleted += json.loads(request.content).get("delete", [])
             return httpx.Response(200)
         if path == "/system_stats":
             return httpx.Response(200, json={"system": {}, "devices": [{}]})
@@ -302,6 +315,22 @@ def test_cancel_running_job_interrupts_comfyui(env):
         assert client.post(f"/jobs/{job_id}/cancel").json()["status"] == "cancelling"
         job = wait_status(client, job_id)
         assert job["status"] == "cancelled" and fake.interrupted
+
+
+def test_cancel_removes_own_pending_prompt_from_comfy_queue(env):
+    """自己的 prompt 还在 ComfyUI 排队时取消：要从队列删掉，不能留着占 GPU。"""
+    fake = FakeComfy(hang=True)
+    fake.prompt_state = "pending"
+    app, _, _ = env(fake)
+    with TestClient(app) as client:
+        job_id = client.post("/texture", json={"prompt": "x"}).json()["job_id"]
+        wait_status(client, job_id, statuses=("running",))
+        deadline = time.monotonic() + 5
+        while not fake.submitted and time.monotonic() < deadline:
+            time.sleep(0.02)
+        client.post(f"/jobs/{job_id}/cancel")
+        job = wait_status(client, job_id)
+        assert job["status"] == "cancelled" and fake.deleted == ["p1"]
 
 
 def test_ue_reports_and_pending_imports(env):

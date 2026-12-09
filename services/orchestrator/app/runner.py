@@ -230,17 +230,26 @@ class JobRunner:
         """提交一个工作流并等它完成；分段等待，便于中途响应取消。"""
         prompt_id = await self.comfy.queue_prompt(wf)
         outputs = None
-        while outputs is None:
-            self._check_cancel(job_id)
-            remaining = deadline - time.monotonic()
-            if remaining <= 0:
-                raise ComfyError(f"等待 ComfyUI 超时（{self.settings.job_timeout_s:.0f}s）")
+        try:
+            while outputs is None:
+                self._check_cancel(job_id)
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise ComfyError(f"等待 ComfyUI 超时（{self.settings.job_timeout_s:.0f}s）")
+                try:
+                    outputs = await self.comfy.wait_for(prompt_id, min(remaining, 5.0),
+                                                        poll_s=self.settings.poll_s)
+                except ComfyError as exc:
+                    if "超时" not in str(exc):
+                        raise
+        except BaseException:
+            # 超时 / 取消 / 出错：把自己的 prompt 从 ComfyUI 撤掉，不留给后面的任务排队
             try:
-                outputs = await self.comfy.wait_for(prompt_id, min(remaining, 5.0),
-                                                    poll_s=self.settings.poll_s)
-            except ComfyError as exc:
-                if "超时" not in str(exc):
-                    raise
+                how = await self.comfy.cancel_prompt(prompt_id)
+                log.info("任务 %s 未完成，ComfyUI prompt %s 已撤销（%s）", job_id, prompt_id, how)
+            except Exception as exc:  # noqa: BLE001
+                log.warning("撤销 ComfyUI prompt %s 失败: %s", prompt_id, exc)
+            raise
         self._check_cancel(job_id)
         return outputs
 

@@ -84,6 +84,24 @@ class ComfyClient:
             r = await c.post("/interrupt")
             r.raise_for_status()
 
+    async def cancel_prompt(self, prompt_id: str) -> str:
+        """按 prompt_id 撤销：排队中就从队列删掉，正在执行才 /interrupt。
+
+        只调 /interrupt 会打断「当前在跑的那个」，不一定是自己的；超时任务留在队列里会一直占着
+        GPU，后面的重试只能干等（2026-12-09 显存溢出时队列堆到 7 个，基准跑了 3 小时没出图）。
+        """
+        async with self._client() as c:
+            q = (await c.get("/queue")).json()
+            running = {r[1] for r in q.get("queue_running", [])}
+            pending = {r[1] for r in q.get("queue_pending", [])}
+            if prompt_id in pending:
+                (await c.post("/queue", json={"delete": [prompt_id]})).raise_for_status()
+                return "deleted"
+            if prompt_id in running:
+                (await c.post("/interrupt")).raise_for_status()
+                return "interrupted"
+            return "gone"
+
     async def queue_prompt(self, workflow: dict[str, Any]) -> str:
         async with self._client() as c:
             r = await c.post("/prompt", json={"prompt": workflow, "client_id": self.client_id})

@@ -7,6 +7,8 @@
 # 参数必须落在 P1 规范的预算内（validation/config/default_rules.yaml），否则导入后的检查会报错：
 #   最长边 ≤ 60 cm 自动归为 prop_small，三角面上限 3000；其余 prop_medium 上限 10000；凸包碰撞最多 8 块。
 #   第一轮（p7_20261208_office）里 m03 / m06 写了 5000 面、c02–c04 写了 10–12 块凸包，违反了这两条，已改正并重跑。
+#   m02 / m05 高度正好 60 cm，落在小件分界线上（浮点误差决定归哪档）：p7_frontview_ab 里 m02 被归为小件、5000 面报错，
+#   2026-12-09 起两者都改为 3000 面（两档都不超预算）。
 #
 # 带 anchor: p3 的三条（AmmoCrate / TreeStump / SlatChair）和 P3 验收的 prompt、参数完全一致，
 # 用来和 benchmarks/results/p3/ 的数据交叉核对：同一台机器上两次的耗时应该接近。
@@ -55,13 +57,13 @@ props:
   # ---------------------------------------------------------------- medium
   - {id: m01, tier: medium, asset: TreeStump, anchor: p3, target_height_m: 0.7, target_tris: 5000, collision: convex,
      prompt: "an old tree stump with exposed gnarled roots and patches of moss"}
-  - {id: m02, tier: medium, asset: TreasureChest, target_height_m: 0.6, target_tris: 5000, collision: box,
+  - {id: m02, tier: medium, asset: TreasureChest, target_height_m: 0.6, target_tris: 3000, collision: box,
      prompt: "a closed wooden treasure chest with curved lid, iron bands and a front lock"}
   - {id: m03, tier: medium, asset: OilLantern, target_height_m: 0.4, target_tris: 3000, collision: convex,
      prompt: "an iron oil lantern with glass panes and a ring handle on top"}
   - {id: m04, tier: medium, asset: MossyBoulder, target_height_m: 1.0, target_tris: 5000, collision: convex,
      prompt: "a large cracked boulder with patches of green moss"}
-  - {id: m05, tier: medium, asset: Cauldron, target_height_m: 0.6, target_tris: 5000, collision: convex,
+  - {id: m05, tier: medium, asset: Cauldron, target_height_m: 0.6, target_tris: 3000, collision: convex,
      prompt: "a cast iron witch cauldron on three short legs, empty"}
   - {id: m06, tier: medium, asset: TavernStool, target_height_m: 0.5, target_tris: 3000, collision: convex,
      prompt: "a round wooden tavern stool with three thick splayed legs"}

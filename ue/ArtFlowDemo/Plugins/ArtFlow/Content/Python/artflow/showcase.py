@@ -31,7 +31,7 @@ DISPLAY_MASTER = f"{SHOW_DIR}/M_ArtFlow_ImageDisplay"
 TAG = "ArtFlowShowcase"
 
 # 第一个分区第一行的中心。MainMap 的地板以原点为中心、80 m × 80 m；40 个网格时整个布局沿 X 约 56 m
-# （-3600 → 2000），落在地板内。资产再多一倍会超出地板远端，到时把列数调大。
+# （-3600 → 2000），落在地板内。资产再多一倍会超出地板远端，到时把列数调大（build() 返回的 end_x 要 < 4000）。
 ORIGIN = unreal.Vector(-3600.0, 0.0, 0.0)
 SECTION_GAP = 600.0                     # 分区之间的空隙（cm）
 LABEL_COLOR = unreal.Color(235, 235, 235, 255)
@@ -256,10 +256,11 @@ def _place_concept(asset, x, y, g, folder):
 
 SECTIONS = [
     # key, 标题（英文：TextRender 默认字体不含中文，中文会显示成方块）, 列数, 间距 cm, 摆放函数
-    ("mesh", "Image-to-3D Meshes", 6, None, _place_mesh),  # None：按最大网格包围盒算间距
+    # 2026-12-09 重跑基准后网格到 60 个，6 列会超出地板远端（end_x 4100 > 4000），改成 10 列 / 概念图 9 列
+    ("mesh", "Image-to-3D Meshes", 10, None, _place_mesh),  # None：按最大网格包围盒算间距
     ("vfx", "VFX Flipbooks", 5, 450.0, _place_vfx),
     ("texture", "Tileable Materials", 6, 350.0, _place_texture),
-    ("concept", "Concept Art", 6, 300.0, _place_concept),
+    ("concept", "Concept Art", 9, 300.0, _place_concept),
 ]
 
 
