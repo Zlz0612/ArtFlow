@@ -69,8 +69,11 @@ def _assets(job_dir: str, prefix: str) -> list[str]:
     return sorted(paths)
 
 
-def collect() -> dict[str, list[tuple[str, str]]]:
-    """返回 {分区: [(资产路径, job_id), ...]}。"""
+def collect(latest_only: bool = True) -> dict[str, list[tuple[str, str]]]:
+    """返回 {分区: [(资产路径, job_id), ...]}。
+
+    latest_only=True（默认）：同名资产只摆最新一次生成的，旧版本仍在 Content Browser 里，只是不上地图。
+    """
     sec = {"mesh": [], "vfx": [], "texture": [], "concept": []}
     for job_dir in _jobs():
         job = job_dir.rsplit("/", 1)[-1]
@@ -85,7 +88,31 @@ def collect() -> dict[str, list[tuple[str, str]]]:
             sec["concept"] += [(p, job) for p in _assets(job_dir, "T_")]
         else:
             _log(f"跳过未知类型的任务目录：{job_dir}")
+    if latest_only:
+        sec = {k: _latest_per_name(v) for k, v in sec.items()}
     return sec
+
+
+def _recency(path: str, job: str) -> tuple[str, str]:
+    """新旧排序键：先比日期目录（/Generated/<日期>/<job>/），同一天再比 job_id（内含时分秒）。"""
+    parts = path.split("/")
+    i = parts.index("Generated") if "Generated" in parts else -1
+    day = parts[i + 1] if 0 <= i < len(parts) - 1 else ""
+    return day, job
+
+
+def _latest_per_name(items: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    """同名资产（如 SM_TreasureChest 重跑过三次）只留最新一版；顺序保持首次出现的顺序。"""
+    best: dict[str, tuple[str, str]] = {}
+    order: list[str] = []
+    for path, job in items:
+        name = path.rsplit("/", 1)[-1].split(".", 1)[0]
+        if name not in best:
+            order.append(name)
+            best[name] = (path, job)
+        elif _recency(path, job) > _recency(*best[name]):
+            best[name] = (path, job)
+    return [best[n] for n in order]
 
 
 # ================================================================== 展示材质
@@ -277,8 +304,8 @@ def open_map() -> None:
     _log(f"已打开 {MAP}")
 
 
-def build(dry_run: bool = False, save: bool = True) -> dict:
-    sec = collect()
+def build(dry_run: bool = False, save: bool = True, latest_only: bool = True) -> dict:
+    sec = collect(latest_only)
     summary = {k: len(v) for k, v in sec.items()}
     _log(f"收集到：{summary}")
     if dry_run:

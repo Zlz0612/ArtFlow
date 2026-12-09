@@ -91,7 +91,7 @@ flowchart LR
 - 在编辑器里跑某个阶段的端到端回归：`-Mode UETest -Phase P1…P6`
 - 跑 20 个道具的基准：`-Mode Bench -WithUE`
 - 生成指标页：`-Mode Report`
-- 演示地图：编辑器 Python 控制台执行 `from artflow import showcase; showcase.build()`，把 `/Game/ArtFlow/Generated` 下所有网格、特效、无缝贴图、概念图按分区和行列摆进 `/Game/Map/MainMap`，每格标注资产名和 job_id。可重跑（只替换自己摆的 Actor），Ctrl+Z 一次还原
+- 演示地图：编辑器 Python 控制台执行 `from artflow import showcase; showcase.build()`，把 `/Game/ArtFlow/Generated` 下的网格、特效、无缝贴图、概念图按分区和行列摆进 `/Game/Map/MainMap`，每格标注资产名和 job_id。同名资产（重跑过的道具）只摆最新一版；要连旧版一起看，用 `showcase.build(latest_only=False)`。可重跑（只替换自己摆的 Actor），Ctrl+Z 一次还原
 - 启停 Dify：`-Mode DifyUp / DifyDown`
 - 停止服务：`-Mode Stop`
 
