@@ -74,6 +74,89 @@ def set_text_style(t, size: float = FONT_SIZE, rgb=TEXT, bold: bool = False, wra
         t.set_auto_wrap_text(True)
 
 
+MENU = (0.016, 0.016, 0.016)        # 下拉菜单底色
+
+
+def style_combo(w, size: float = FONT_SIZE) -> None:
+    """下拉框：深色按钮 + 深色弹出菜单 + 浅色文字，悬停灰、选中蓝。
+
+    UMG 默认是浅灰按钮黑字、弹出菜单黑底黑字，在编辑器里几乎看不清。
+    样式只在控件构建时生效：动态创建的下拉框必须在加入控件树之前调用。
+    """
+    w.set_editor_property("font", font(w.get_editor_property("font"), size))
+    w.set_editor_property("foreground_color", sc(TEXT))
+    w.set_editor_property("content_padding", unreal.Margin(6, 2, 4, 2))
+
+    ws = w.get_editor_property("widget_style")
+    cbs = ws.get_editor_property("combo_button_style")
+    bs = cbs.get_editor_property("button_style")
+    bs.set_editor_property("normal", rounded(INPUT, 3, INPUT_LINE))
+    bs.set_editor_property("hovered", rounded(BUTTON, 3, MUTED))
+    bs.set_editor_property("pressed", rounded(INPUT, 3, ACCENT_HOVER))
+    bs.set_editor_property("disabled", rounded(INPUT, 3, CARD_LINE))
+    for key in ("normal_foreground", "hovered_foreground", "pressed_foreground"):
+        bs.set_editor_property(key, sc(TEXT))
+    bs.set_editor_property("disabled_foreground", sc(MUTED))
+    cbs.set_editor_property("button_style", bs)
+    arrow = cbs.get_editor_property("down_arrow_image")
+    arrow.set_editor_property("tint_color", sc(TEXT))
+    cbs.set_editor_property("down_arrow_image", arrow)
+    cbs.set_editor_property("menu_border_brush", rounded(MENU, 4, INPUT_LINE))
+    cbs.set_editor_property("menu_border_padding", unreal.Margin(3, 3, 3, 3))
+    ws.set_editor_property("combo_button_style", cbs)
+    ws.set_editor_property("menu_row_padding", unreal.Margin(8, 4, 8, 4))
+    w.set_editor_property("widget_style", ws)
+
+    it = w.get_editor_property("item_style")
+    for key in ("even_row_background_brush", "odd_row_background_brush"):
+        it.set_editor_property(key, rounded(MENU, 3))
+    for key in ("even_row_background_hovered_brush", "odd_row_background_hovered_brush",
+                "inactive_hovered_brush"):
+        it.set_editor_property(key, rounded(BUTTON_HOVER, 3))
+    for key in ("active_brush", "active_hovered_brush", "inactive_brush",
+                "active_highlighted_brush", "inactive_highlighted_brush"):
+        it.set_editor_property(key, rounded(ACCENT, 3))
+    it.set_editor_property("text_color", sc(TEXT))
+    it.set_editor_property("selected_text_color", sc(TITLE))
+    w.set_editor_property("item_style", it)
+
+
+def style_input_box(w, size: float = FONT_SIZE) -> None:
+    """深色输入框（EditableTextBox）。"""
+    w.set_editor_property("widget_style", input_style(w.get_editor_property("widget_style"), size))
+
+
+def style_button(w, kind: str = "normal", pad=(12, 4, 12, 4)) -> None:
+    """圆角按钮：primary 蓝底，normal 深灰描边。"""
+    base, hover, press = {
+        "primary": (ACCENT, ACCENT_HOVER, ACCENT_PRESS),
+        "normal": (BUTTON, BUTTON_HOVER, BUTTON_PRESS),
+    }[kind]
+    st = w.get_editor_property("widget_style")
+    st.set_editor_property("normal", rounded(base, 4, CARD_LINE if kind == "normal" else None))
+    st.set_editor_property("hovered", rounded(hover, 4, INPUT_LINE if kind == "normal" else None))
+    st.set_editor_property("pressed", rounded(press, 4))
+    st.set_editor_property("disabled", rounded(BUTTON_PRESS, 4))
+    l, t, r, b = pad
+    st.set_editor_property("normal_padding", unreal.Margin(l, t, r, b))
+    st.set_editor_property("pressed_padding", unreal.Margin(l, t + 1, r, b - 1))
+    w.set_editor_property("widget_style", st)
+
+
+def input_style(st, size=10):
+    for key in ("background_image_normal", "background_image_hovered", "background_image_read_only"):
+        st.set_editor_property(key, rounded(INPUT, 3, INPUT_LINE))
+    st.set_editor_property("background_image_focused", rounded(INPUT, 3, ACCENT_HOVER))
+    st.set_editor_property("foreground_color", sc(TEXT))
+    st.set_editor_property("focused_foreground_color", sc(TITLE))
+    st.set_editor_property("padding", unreal.Margin(6, 4, 6, 4))
+    ts = st.get_editor_property("text_style")
+    ts.set_editor_property("font", font(ts.get_editor_property("font"), size))
+    ts.set_editor_property("color_and_opacity", sc(TEXT))
+    st.set_editor_property("text_style", ts)
+    return st
+
+
 # ---------------------------------------------------------------- 字号统一（老逻辑，保留给动态控件）
 
 def _children(w) -> list:

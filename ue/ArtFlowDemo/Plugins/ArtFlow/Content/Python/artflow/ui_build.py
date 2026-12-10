@@ -52,47 +52,18 @@ def txt(value: str, name=None, size=10, rgb=S.TEXT, bold=False, wrap=False) -> N
     return N(unreal.TextBlock, name, init=_txt_init(size, rgb, bold, wrap, value))
 
 
-def _button_style(w, kind: str) -> None:
-    base, hover, press = {
-        "primary": (S.ACCENT, S.ACCENT_HOVER, S.ACCENT_PRESS),
-        "normal": (S.BUTTON, S.BUTTON_HOVER, S.BUTTON_PRESS),
-    }[kind]
-    st = w.get_editor_property("widget_style")
-    st.set_editor_property("normal", S.rounded(base, 4, S.CARD_LINE if kind == "normal" else None))
-    st.set_editor_property("hovered", S.rounded(hover, 4, S.INPUT_LINE if kind == "normal" else None))
-    st.set_editor_property("pressed", S.rounded(press, 4))
-    st.set_editor_property("disabled", S.rounded(S.BUTTON_PRESS, 4))
-    st.set_editor_property("normal_padding", unreal.Margin(12, 4, 12, 4))
-    st.set_editor_property("pressed_padding", unreal.Margin(12, 5, 12, 3))
-    w.set_editor_property("widget_style", st)
-
-
 def btn(name: str, label: str, kind="normal", tip="") -> N:
     def init(w):
-        _button_style(w, kind)
+        S.style_button(w, kind)
         if tip:
             w.set_editor_property("tool_tip_text", unreal.Text(tip))
     lbl = txt(label, "Lbl" + name[3:], 10, S.TITLE if kind == "primary" else S.TEXT, bold=(kind == "primary"))
     return N(unreal.Button, name, [lbl.at(h="center", v="center")], init)
 
 
-def _input_style(st, size=10):
-    for key in ("background_image_normal", "background_image_hovered", "background_image_read_only"):
-        st.set_editor_property(key, S.rounded(S.INPUT, 3, S.INPUT_LINE))
-    st.set_editor_property("background_image_focused", S.rounded(S.INPUT, 3, S.ACCENT_HOVER))
-    st.set_editor_property("foreground_color", S.sc(S.TEXT))
-    st.set_editor_property("focused_foreground_color", S.sc(S.TITLE))
-    st.set_editor_property("padding", unreal.Margin(6, 4, 6, 4))
-    ts = st.get_editor_property("text_style")
-    ts.set_editor_property("font", S.font(ts.get_editor_property("font"), size))
-    ts.set_editor_property("color_and_opacity", S.sc(S.TEXT))
-    st.set_editor_property("text_style", ts)
-    return st
-
-
 def edit(name: str, hint="", value="", tip="") -> N:
     def init(w):
-        w.set_editor_property("widget_style", _input_style(w.get_editor_property("widget_style")))
+        w.set_editor_property("widget_style", S.input_style(w.get_editor_property("widget_style")))
         w.set_editor_property("hint_text", unreal.Text(hint))
         if value:
             w.set_editor_property("text", unreal.Text(value))
@@ -103,7 +74,7 @@ def edit(name: str, hint="", value="", tip="") -> N:
 
 def multiline(name: str, hint="", height=64.0) -> N:
     def init(w):
-        w.set_editor_property("widget_style", _input_style(w.get_editor_property("widget_style")))
+        w.set_editor_property("widget_style", S.input_style(w.get_editor_property("widget_style")))
         w.set_editor_property("hint_text", unreal.Text(hint))
         w.set_editor_property("auto_wrap_text", True)
     return sized(N(unreal.MultiLineEditableTextBox, name, init=init), h=height)
@@ -111,8 +82,7 @@ def multiline(name: str, hint="", height=64.0) -> N:
 
 def combo(name: str, tip="") -> N:
     def init(w):
-        f = w.get_editor_property("font")
-        w.set_editor_property("font", S.font(f, 10))
+        S.style_combo(w)
         if tip:
             w.set_editor_property("tool_tip_text", unreal.Text(tip))
     return N(unreal.ComboBoxString, name, init=init)

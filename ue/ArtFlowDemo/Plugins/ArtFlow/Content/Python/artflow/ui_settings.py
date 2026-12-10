@@ -181,7 +181,7 @@ def _add_rule_row(container, meta: dict) -> None:
     for sev in ("error", "warning", "info"):
         combo.add_option(settings.SEVERITY_LABELS[sev])
     combo.set_selected_option(settings.SEVERITY_LABELS[state.severity])
-    ui_style.style_widget(combo)   # 下拉框的字体只在构建时生效，必须在加入控件树之前设
+    ui_style.style_combo(combo)   # 下拉框样式只在构建时生效，必须在加入控件树之前设
     if locked:
         combo.set_is_enabled(False)
     else:
@@ -189,6 +189,7 @@ def _add_rule_row(container, meta: dict) -> None:
     _pad(row.add_child(_fixed(row, combo, 90)))
 
     reset = unreal.new_object(unreal.Button, outer=row)
+    ui_style.style_button(reset, "normal", pad=(8, 2, 8, 2))
     reset.add_child(_text(reset, "恢复默认"))
     reset.set_tool_tip_text(unreal.Text("这条规则和它的阈值恢复项目默认（保存后生效）"))
     reset.on_clicked.add_callable(functools.partial(_on_reset_rule, rid))
@@ -211,6 +212,7 @@ def _add_item_row(container, s) -> dict:
     _pad(row.add_child(_fixed(row, label, 220)), left=32.0)
 
     box = unreal.new_object(unreal.EditableTextBox, outer=row)
+    ui_style.style_input_box(box)
     box.set_text(unreal.Text(settings.format_value(s, m.value(s.key))))
     if s.locked:
         box.set_is_read_only(True)
