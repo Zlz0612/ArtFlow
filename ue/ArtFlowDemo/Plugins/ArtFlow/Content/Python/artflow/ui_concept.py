@@ -52,12 +52,15 @@ def open_panel():
     ui_style.style_tree(ui_style.root_of(_w("HistoryList")))
     refresh_refs()
     _render_history()
+    if _STATE["last_assets"]:   # 重新打开面板时恢复上次的预览
+        _show_preview(_STATE["last_assets"])
     return widget
 
 
-def _set_status(text: str) -> None:
-    if _STATE["widget"] is not None:
-        _w("StatusText").set_text(unreal.Text(text))
+def _set_status(text: str, tone: str = "warn") -> None:
+    from . import ui_style
+
+    ui_style.set_status(_STATE["widget"], text, tone)
 
 
 # ---------------------------------------------------------------- 风格参考
@@ -73,11 +76,11 @@ def refresh_refs() -> None:
                 combo.add_option(name)
             note = r["value"].get("fallback_note")
             if not r["value"].get("refs"):
-                _set_status("E:\\ArtFlow\\refs 里还没有风格参考图，会先用占位图（权重自动降到 0.3）。")
+                _set_status("E:\\ArtFlow\\refs 里还没有风格参考图，会先用占位图（权重自动降到 0.3）。", "info")
             if note:
-                _set_status(note)
+                _set_status(note, "info")
         else:
-            _set_status(f"orchestrator 不在线：{r['error']}\n运行 scripts/Run-ArtFlow.ps1 -Mode Run")
+            _set_status(f"orchestrator 不在线：{r['error']}\n运行 scripts/Run-ArtFlow.ps1 -Mode Run", "error")
         combo.add_option(STYLE_PLACEHOLDER)
         combo.add_option(STYLE_NONE)
         combo.set_selected_option(STYLE_AUTO)
@@ -171,10 +174,13 @@ def on_open_folder() -> None:
 # ---------------------------------------------------------------- 状态回调
 def _on_status(run: generate.GenerationRun) -> None:
     kind = "概念图" if run.kind == "concept" else "贴图"
+    from . import ui_style
+
+    tone = ui_style.run_tone(run.state)
     head = f"[{kind}] {_STATE_TEXT.get(run.state, run.state)}"
     if run.job_id:
         head += f"  {run.job_id}"
-    _set_status(f"{head}\n{run.message}")
+    _set_status(f"{head}\n{run.message}", tone)
     if run.state in ("done", "failed", "cancelled"):
         _STATE["history"].insert(0, run)
         if run.state == "done" and run.import_result:
@@ -182,35 +188,36 @@ def _on_status(run: generate.GenerationRun) -> None:
             _show_preview(run.import_result["assets"])
             v = (run.import_result.get("validation") or {}).get("counts")
             if v:
-                _set_status(f"{head}\n{run.message}\n规范检查：Error {v['error']} · Warning {v['warning']} · Info {v['info']}")
+                _set_status(f"{head}\n{run.message}\n规范检查：Error {v['error']} · Warning {v['warning']} · Info {v['info']}", tone)
         _render_history()
 
 
 def _show_preview(assets: list[str]) -> None:
     if _STATE["widget"] is None or not _has_prop(_STATE["widget"], "PreviewImage"):
         return
+    from . import ui_style
+
     for path in assets:
         asset = unreal.load_asset(path)
         if isinstance(asset, unreal.Texture2D) and (path.endswith("_D") or path.endswith("_Concept_D")):
-            _w("PreviewImage").set_brush_from_texture(asset, False)
+            ui_style.show_preview(_STATE["widget"], asset)
             return
 
 
 def _render_history() -> None:
     if _STATE["widget"] is None:
         return
-    box = _w("HistoryList")
-    box.clear_children()
-    for run in _STATE["history"][:30]:
-        t = unreal.new_object(unreal.TextBlock, outer=box)
-        kind = "概念图" if run.kind == "concept" else "贴图"
-        steps = " · ".join(f"{x['step'][3:]} {x['duration_s']:.1f}s" for x in run.timings)
-        server = (run.job or {}).get("total_server_s")
-        line = (f"{_STATE_TEXT.get(run.state, run.state)}  {kind}  {run.job_id or '-'}  "
-                f"总 {run.elapsed_s:.0f}s  服务端 {server or 0:.0f}s  [{steps}]")
-        t.set_text(unreal.Text(line))
-        t.set_tool_tip_text(unreal.Text(run.message))
-        box.add_child(t)
     from . import ui_style
 
-    ui_style.style_tree(box)
+    box = _w("HistoryList")
+    box.clear_children()
+    if not _STATE["history"]:
+        ui_style.empty_hint(box, "本次会话还没有任务。")
+        return
+    for i, run in enumerate(_STATE["history"][:30]):
+        steps = " · ".join(f"{x['step'][3:]} {x['duration_s']:.1f}s" for x in run.timings)
+        server = (run.job or {}).get("total_server_s")
+        title = ("概念图" if run.kind == "concept" else "贴图") + "  " + f"{run.job_id or '-'}"
+        detail = f"总 {run.elapsed_s:.0f}s · 服务端 {server or 0:.0f}s" + (f" · {steps}" if steps else "")
+        ui_style.history_row(box, i, _STATE_TEXT.get(run.state, run.state), ui_style.run_tone(run.state),
+                             title, detail, run.message)

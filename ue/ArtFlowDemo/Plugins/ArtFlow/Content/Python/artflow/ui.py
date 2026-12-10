@@ -98,10 +98,10 @@ def bind(widget) -> None:
     _set_summary("选择目录后点「扫描」。" + _personal_note())
 
 
-def _set_summary(text: str) -> None:
-    w = _STATE["widget"]
-    if w is not None:
-        _w(w, "SummaryText").set_text(unreal.Text(text))
+def _set_summary(text: str, tone: str = "idle") -> None:
+    from . import ui_style
+
+    ui_style.set_status(_STATE["widget"], text, tone, name="SummaryText")
 
 
 # ======================================================================== 事件
@@ -128,9 +128,10 @@ def on_scan() -> None:
     _fill_list(result.issues)
     c = result.counts()
     fixable = sum(1 for i in result.issues if i.fixable)
+    tone = "error" if c["error"] else ("warn" if c["warning"] else "ok")
     _set_summary(f"{result.asset_count} 个资产 / {result.folder_count} 个目录 · Error {c['error']} · "
                  f"Warning {c['warning']} · Info {c['info']} · 可修复 {fixable} · 耗时 {result.duration_s:.1f}s"
-                 + _personal_note())
+                 + _personal_note(), tone)
 
 
 def on_select_all() -> None:
@@ -144,7 +145,7 @@ def on_fix() -> None:
 
     chosen = [row["issue"] for row in _STATE["rows"] if row["check"] is not None and row["check"].is_checked()]
     if not chosen:
-        _set_summary("没有勾选任何问题。")
+        _set_summary("没有勾选任何问题。", "warn")
         return
     allow_irr = _w(_STATE["widget"], "CbIrreversible").is_checked()
     fx = validation.fix(chosen, dry_run=False, allow_irreversible=allow_irr)
@@ -155,7 +156,8 @@ def on_fix() -> None:
     if fx["transaction"]:
         msg += "。Ctrl+Z 可撤销本次修复"
     on_scan()   # 复检并刷新列表
-    _set_summary(msg + "\n" + str(_w(_STATE["widget"], "SummaryText").get_text()))
+    _set_summary(msg + "\n" + str(_w(_STATE["widget"], "SummaryText").get_text()),
+                 "error" if fx["failed"] else "ok")
 
 
 def _personal_note() -> str:
@@ -179,47 +181,49 @@ def on_open_report() -> None:
 
     files = validation.last_report()
     if not files:
-        _set_summary("还没有报告，先扫描。")
+        _set_summary("还没有报告，先扫描。", "warn")
         return
     webbrowser.open(files["html"])
 
 
 # ======================================================================== 列表
 
-_SEV_COLOR = {"error": (0.9, 0.25, 0.2), "warning": (0.95, 0.65, 0.1), "info": (0.4, 0.65, 1.0)}
+_SEV_TONE = {"error": "error", "warning": "warn", "info": "info"}
+_SEV_LABEL = {"error": "ERROR", "warning": "WARN", "info": "INFO"}
 
 
 def _fill_list(issues) -> None:
+    """问题列表：[勾选] [严重度徽标] 资产名 / 规则号 · 说明 [修复方式]。"""
+    from . import ui_style as S
+
     container = _w(_STATE["widget"], "IssueList")
     container.clear_children()
     _STATE["rows"] = []
+    if not issues:
+        S.empty_hint(container, "没有发现问题。")
+        return
     order = {"error": 0, "warning": 1, "info": 2}
-    for issue in sorted(issues, key=lambda i: (order[i.severity], i.rule_id, i.asset)):
-        row = unreal.new_object(unreal.HorizontalBox, outer=container)
+    for idx, issue in enumerate(sorted(issues, key=lambda i: (order[i.severity], i.rule_id, i.asset))):
         check = None
         if issue.fixable:
-            check = unreal.new_object(unreal.CheckBox, outer=row)
+            check = unreal.new_object(unreal.CheckBox, outer=container)
             check.set_tool_tip_text(unreal.Text("可撤销修复" if issue.fix_mode == "undoable" else "不可撤销修复"))
-            row.add_child(check)
+            lead = check
         else:
-            spacer = unreal.new_object(unreal.Spacer, outer=row)
-            spacer.set_size(unreal.Vector2D(24, 1))
-            row.add_child(spacer)
-        text = unreal.new_object(unreal.TextBlock, outer=row)
+            lead = unreal.new_object(unreal.Spacer, outer=container)
+            lead.set_size(unreal.Vector2D(20, 1))
         name = issue.asset.rsplit("/", 1)[-1].split(".")[0]
-        tag = "" if issue.fixable else "  [需人工]"
-        if issue.fix_mode == "irreversible":
-            tag = "  [不可撤销]"
-        text.set_text(unreal.Text(f"{issue.severity.upper():7} {issue.rule_id:9} {name}  —  {issue.message}{tag}"))
-        r, g, b = _SEV_COLOR[issue.severity]
-        text.set_color_and_opacity(unreal.SlateColor(unreal.LinearColor(r, g, b, 1.0)))
-        text.set_tool_tip_text(unreal.Text(issue.asset))
-        row.add_child(text)
-        container.add_child(row)
+        body = S.stack(container,
+                       S.text(container, name, 10, S.TEXT, bold=True),
+                       S.text(container, f"{issue.rule_id} · {issue.message}", 9, S.MUTED, wrap=True))
+        cells = [(lead, 0.0), (S.badge(container, _SEV_LABEL[issue.severity], _SEV_TONE[issue.severity], 56), 0.0),
+                 (body, 1.0)]
+        if not issue.fixable:
+            cells.append((S.badge(container, "需人工", "idle"), 0.0))
+        elif issue.fix_mode == "irreversible":
+            cells.append((S.badge(container, "不可撤销", "warn"), 0.0))
+        S.list_row(container, idx, cells, tooltip=issue.asset)
         _STATE["rows"].append({"issue": issue, "check": check})
-    from . import ui_style
-
-    ui_style.style_tree(container)
 
 
 # ======================================================================== Tools 菜单

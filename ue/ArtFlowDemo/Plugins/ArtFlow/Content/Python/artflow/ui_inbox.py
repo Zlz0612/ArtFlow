@@ -82,27 +82,28 @@ def on_open_folder() -> None:
     _set_status("本次会话还没有入库记录。")
 
 
-def _set_status(text: str) -> None:
-    if _STATE["widget"] is not None:
-        _w("StatusText").set_text(unreal.Text(text))
+def _set_status(text: str, tone: str = "warn") -> None:
+    from . import ui_style
+
+    ui_style.set_status(_STATE["widget"], text, tone)
 
 
 def _refresh(imp: "autoimport.AutoImporter") -> None:
     w = _STATE["widget"]
     if w is None:
         return
+    from . import ui_style
+
     head = "自动入库：开" if imp.enabled else "自动入库：关"
-    _set_status(f"{head}（每 {imp.interval_s:g}s）  {imp.status}")
+    _set_status(f"{head}（每 {imp.interval_s:g}s）  {imp.status}", "ok" if imp.enabled else "idle")
     if not _has_prop(w, "HistoryList"):
         return
     box = _w("HistoryList")
     box.clear_children()
-    for h in imp.history:
-        t = unreal.new_object(unreal.TextBlock, outer=box)
-        mark = "OK " if h["ok"] else "失败"
-        t.set_text(unreal.Text(f"{h['time']}  {mark}  {h['asset'] or '-'}  {h['job_id']}  {h['message'][:60]}"))
-        t.set_tool_tip_text(unreal.Text(f"{h['folder']}\n{h['message']}"))
-        box.add_child(t)
-    from . import ui_style
-
-    ui_style.style_tree(box)
+    if not imp.history:
+        ui_style.empty_hint(box, "本次会话还没有入库记录。")
+        return
+    for i, h in enumerate(imp.history):
+        ui_style.history_row(box, i, "入库" if h["ok"] else "失败", "ok" if h["ok"] else "error",
+                             f"{h['asset'] or '-'}  ·  {h['job_id']}", f"{h['time']} · {h['message'][:80]}",
+                             f"{h['folder']}\n{h['message']}")

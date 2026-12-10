@@ -145,8 +145,9 @@ def refresh() -> None:
             current_category = meta["category"]
             from .validation import settings
 
-            header = _text(container, settings.CATEGORY_LABELS.get(current_category, current_category), _GREY)
-            _pad(container.add_child(header), top=8.0)
+            header = ui_style.text(container, settings.CATEGORY_LABELS.get(current_category, current_category),
+                                   9, ui_style.ACCENT_HOVER, bold=True)
+            _pad(container.add_child(header), top=10.0, bottom=2.0)
         _add_rule_row(container, meta)
     ui_style.style_tree(container)
     _update_info()

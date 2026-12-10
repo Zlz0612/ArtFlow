@@ -105,6 +105,8 @@ WSL bash 下用 `scripts/run.sh doctor|build|models|run|smoke|stop|logs`（不�
 | 开 / 关自动入库 | 快捷开关 | 直接点 |
 | 规范检查回归测试 | 重建「故意不合规」测试资产并跑一遍 | 会覆盖 `/Game/ArtFlow/Tests`，只在验证时用 |
 
+面板统一布局：标题栏 → 参数卡片 → 蓝色主按钮 → 状态条（左侧色块：蓝 = 进行中，绿 = 完成，红 = 失败）→ 结果预览 → 任务记录。面板布局由脚本生成，改法见 [ui_panels.md](ui_panels.md)。
+
 生成结果统一放在 `/Game/ArtFlow/Generated/<日期>/<job_id>/`，每个资产的 Asset Metadata 里有 Prompt、Seed、Workflow、JobId，可追溯、可复现。
 
 > 运行粒子预览时，建议在编辑器偏好设置里关掉「Use Less CPU when in Background」，否则切到别的窗口粒子会停。
