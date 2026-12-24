@@ -43,14 +43,14 @@ import httpx
 from PIL import Image
 
 from . import mesh as meshlib
-from . import flipbook, pbr, refs, vfx_drive
+from . import flipbook, pbr, refs, texture_models, vfx_drive
 from .comfy import ComfyClient, ComfyError
 from .config import Settings
 from .jobs import JobStore, now_iso
 from .timings import TimingStore
 from .workflows import (VFX_WORKFLOW, ConceptParams, ConceptTxtParams, MeshParams, TextureParams, VfxParams,
                         build_concept, build_concept_txt, build_texture, build_vfx_frames, load_template,
-                        required_models, resolve_workflow)
+                        required_models, resolve_workflow, texture_steps)
 
 log = logging.getLogger("artflow.runner")
 
@@ -395,13 +395,15 @@ class JobRunner:
         job_id, asset = job["job_id"], job["asset"]
         p = TextureParams(**job["params"])
         workflow, fallback = resolve_workflow(self.settings, "texture")
+        model = texture_models.resolve(self.settings, p.model)
+        steps, cfg = texture_steps(self.settings, p, model), p.cfg if p.cfg is not None else model.cfg
         template = load_template(self.settings, workflow)
         wf = build_texture(template, self.settings, p, p.seed, job_id)
         await self._preflight(job_id, asset, wf)
 
         w = p.width or self.settings.gen_width
         h = p.height or self.settings.gen_height
-        note = f"{w}x{h} steps={p.steps or self.settings.gen_steps} seed={p.seed}"
+        note = f"{w}x{h} model={model.key} steps={steps} cfg={cfg} seed={p.seed}"
         images = await self._generate(job_id, asset, wf, note)
 
         with self.store.timed(job_id, "pbr_derive", asset) as t:
@@ -421,6 +423,14 @@ class JobRunner:
         meta = self._base_meta(job, workflow, fallback)
         meta["ArtFlow.SeamScore"] = str(derived["seam_score"])
         meta["ArtFlow.PbrMethod"] = "heuristic-from-albedo"
+        # 记实际用的底模和采样参数，_base_meta 里写的是档位默认底模
+        meta["ArtFlow.Model"] = model.ckpt
+        meta["ArtFlow.ModelName"] = model.label
+        meta["ArtFlow.Sampling"] = f"steps={steps} cfg={cfg} {model.sampler}/{model.scheduler}"
+        if model.style_prompt:
+            meta["ArtFlow.StylePrompt"] = model.style_prompt
+        if p.compare_id:
+            meta["ArtFlow.CompareId"] = p.compare_id
         return self._write_exchange(job, workflow, files, outputs, meta), workflow
 
     # ------------------------------------------------------------ 图生 3D

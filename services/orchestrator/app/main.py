@@ -7,6 +7,9 @@ P0：
 P2（异步任务）：
 - POST /concept                multipart：params(JSON) + depth / lineart / normal(可选) PNG → job
 - POST /texture                JSON 参数 → job
+- POST /texture/compare        同描述、同 seed，每个底模各提交一个贴图任务
+- GET  /texture/models         可选底模、推荐参数、是否已下载
+- GET  /compare/{id}           对比页（HTML）；数据来自 /compare/{id}/data
 - GET  /jobs/{id}              状态、产物、每步耗时
 - GET  /jobs                   最近任务
 - POST /jobs/{id}/cancel       取消（排队中直接取消；执行中调 ComfyUI /interrupt）
@@ -57,8 +60,9 @@ from fastapi.responses import FileResponse, HTMLResponse, Response
 from PIL import Image
 from pydantic import BaseModel, Field, ValidationError
 
-from . import __version__, refs
+from . import __version__, refs, texture_models
 from . import batch as batchlib
+from .compare_page import render_compare_page
 from .review_page import render_review_page
 from .comfy import ComfyClient, ComfyError, first_image
 from .config import Settings
@@ -306,7 +310,80 @@ def create_app(settings: Settings | None = None, comfy: ComfyClient | None = Non
 
     @app.post("/texture", status_code=202)
     async def submit_texture(p: TextureParams) -> dict[str, Any]:
+        if p.model is not None:
+            p.asset = texture_models.tagged_asset(p.asset, texture_model_or_422(p.model))
         return job_view(runner.submit("texture", p.model_dump()))
+
+    def texture_model_or_422(key: str) -> texture_models.TextureModel:
+        try:
+            return texture_models.resolve(settings, key)
+        except KeyError:
+            raise HTTPException(422, f"没有底模 {key}，可用：{list(texture_models.load(settings))}") from None
+
+    @app.get("/texture/models")
+    async def list_texture_models() -> dict[str, Any]:
+        try:
+            installed = set(await comfy.list_checkpoints())
+        except (httpx.HTTPError, ComfyError, KeyError):
+            installed = None        # ComfyUI 不在线：不知道装没装，交给任务的 preflight 报错
+        models = [{**m.view(), "installed": None if installed is None else m.ckpt in installed}
+                  for m in texture_models.load(settings).values()]
+        return {"models": models, "default": texture_models.resolve(settings, None).key}
+
+    @app.post("/texture/compare", status_code=202)
+    async def submit_texture_compare(p: TextureParams, models: str | None = None) -> dict[str, Any]:
+        """models：逗号分隔的 key，不传就用全部。所有任务共用同一个 seed；执行器串行，每个模型只加载一次。"""
+        keys = list(dict.fromkeys(k.strip() for k in models.split(",") if k.strip())) if models \
+            else list(texture_models.load(settings))
+        if len(keys) < 2:
+            raise HTTPException(422, "对比至少需要两个底模")
+        picked = [texture_model_or_422(k) for k in keys]
+        try:
+            installed = set(await comfy.list_checkpoints())
+        except (httpx.HTTPError, ComfyError, KeyError) as exc:
+            raise HTTPException(503, f"ComfyUI 不可达，无法确认底模是否已下载：{exc}") from exc
+        # 先查齐再提交：不要跑完两个才发现第三个没下载
+        if missing := [m.ckpt for m in picked if m.ckpt not in installed]:
+            raise HTTPException(422, f"底模还没下载：{missing}，先运行 Run-ArtFlow.ps1 -Mode Models")
+        seed = p.seed if p.seed is not None else random.randint(0, 2**31 - 1)
+        compare_id = f"cmp_{datetime.now():%Y%m%d_%H%M%S}_{uuid.uuid4().hex[:6]}"
+        out = []
+        for m in picked:
+            q = p.model_copy(update={"model": m.key, "seed": seed, "compare_id": compare_id,
+                                     "asset": texture_models.tagged_asset(p.asset, m)})
+            out.append(job_view(runner.submit("texture", q.model_dump())))
+        return {"compare_id": compare_id, "seed": seed, "jobs": out,
+                "url": f"{settings.public_url}/compare/{compare_id}"}
+
+    def compare_jobs_or_404(compare_id: str) -> list[dict[str, Any]]:
+        found = jobs.by_compare(compare_id) if re.fullmatch(r"cmp_[A-Za-z0-9_]+", compare_id) else []
+        if not found:
+            raise HTTPException(404, f"没有对比 {compare_id}")
+        return found
+
+    @app.get("/compare/{compare_id}/data")
+    async def compare_data(compare_id: str) -> dict[str, Any]:
+        items = []
+        for job in compare_jobs_or_404(compare_id):
+            v, known = job_view(job), texture_models.load(settings)
+            m = known.get(job["params"]["model"])
+            d = next((o for o in v.get("outputs") or [] if o["role"] == "basecolor"), None)
+            meta = v.get("metadata") or {}
+            items.append({
+                "job_id": job["job_id"], "status": job["status"], "error": job.get("error"),
+                "label": m.label if m else job["params"]["model"],
+                "generate_s": next((t["duration_s"] for t in v["timings"]
+                                    if t["step"] == "comfyui_generate" and t["ok"]), None),
+                "sampling": meta.get("ArtFlow.Sampling"), "seam_score": meta.get("ArtFlow.SeamScore"),
+                "style_prompt": meta.get("ArtFlow.StylePrompt", ""),
+                "image_url": d["url"] if d else None})
+        first = compare_jobs_or_404(compare_id)[0]["params"]
+        return {"compare_id": compare_id, "prompt": first["prompt"], "seed": first["seed"], "items": items}
+
+    @app.get("/compare/{compare_id}", response_class=HTMLResponse)
+    async def compare_page(compare_id: str) -> HTMLResponse:
+        compare_jobs_or_404(compare_id)
+        return HTMLResponse(render_compare_page(compare_id))
 
     @app.post("/concept_txt", status_code=202)
     async def submit_concept_txt(p: ConceptTxtParams, internal: bool = False) -> dict[str, Any]:

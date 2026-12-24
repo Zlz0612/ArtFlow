@@ -34,9 +34,13 @@ Flux 暂缓的原因：Flux 的 ControlNet Union / IPAdapter 生态在 8 GB 卡�
 | 用途 | 来源（repo / 文件） | 落盘 | 大小（字节） | sha256 |
 |---|---|---|---|---|
 | 底模 | `stabilityai/stable-diffusion-xl-base-1.0` / `sd_xl_base_1.0.safetensors` | `checkpoints/sd_xl_base_1.0.safetensors` | 6,938,078,334 | （P0 已下载，见 environment.md） |
+| 贴图底模（写实） | `RunDiffusion/Juggernaut-XL-v9` / `Juggernaut-XL_v9_RunDiffusionPhoto_v2.safetensors` | `checkpoints/`（同名） | 7,105,348,188 | `c9e3e68f89b8e38689e1097d4be4573cf308de4e3fd044c64ca697bdb4aa8bca` |
+| 贴图底模（手绘风格化） | `Lykon/dreamshaper-xl-v2-turbo` / `DreamShaperXL_Turbo_v2_1.safetensors` | `checkpoints/`（同名） | 6,939,220,250 | `4496b36d48bfd7cfe4e5dbce3485db567bcefa2bef7238d290dbd45612125083` |
 | ControlNet | `xinsir/controlnet-union-sdxl-1.0` / `diffusion_pytorch_model_promax.safetensors` | `controlnet/controlnet-union-sdxl-promax.safetensors` | 2,513,342,408 | `9fae2e50cb431bfcbe05822b59ec2228df545ef27f711dea8949e9f4ed9f7cdc` |
 | IPAdapter | `h94/IP-Adapter` / `sdxl_models/ip-adapter-plus_sdxl_vit-h.safetensors` | `ipadapter/ip-adapter-plus_sdxl_vit-h.safetensors` | 847,517,512 | `3f5062b8400c94b7159665b21ba5c62acdcd7682262743d7f2aefedef00e6581` |
 | CLIP Vision | `h94/IP-Adapter` / `models/image_encoder/model.safetensors` | `clip_vision/CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors` | 2,528,373,448 | `6ca9667da1ca9e0b0f75e46bb030f7e011f44f86cbfb8d5a36590fcd7507b030` |
+
+两个贴图底模的许可（以各自的模型页为准）：Juggernaut XL v9 是 CreativeML OpenRAIL-M，模型页另外写明用于付费 API 服务需要单独授权；DreamShaper XL Turbo 是 OpenRAIL++。商用前由项目负责人确认。
 
 orchestrator 每个任务开始前做 preflight：`/object_info` 查节点和模型是否存在，缺节点提示 `-Mode Build`，缺模型提示 `-Mode Models`，不会把任务丢给 ComfyUI 再失败。
 

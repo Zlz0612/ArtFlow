@@ -83,18 +83,22 @@ class ArtFlowGenerateTools(unreal.ToolsetDefinition):
 
     @toolset_registry.tool_call
     @staticmethod
-    def request_seamless_texture(prompt: str, asset_name: str, seed: int = -1) -> ArtFlowRunInfo:
+    def request_seamless_texture(prompt: str, asset_name: str, seed: int = -1,
+                                 model: str | None = None) -> ArtFlowRunInfo:
         """生成一套无缝平铺贴图（BaseColor + 推导的 Normal / ORM），并按 M_ArtFlow_Prop 母版建材质实例。
 
         Args:
             prompt: 表面描述，例如 "mossy cobblestone"。
             asset_name: 资产基名（PascalCase），生成 T_<名>_D / _N / _ORM 和 MI_<名>。
+            seed: 随机种子；-1=随机。
+            model: 底模，决定画风：sdxl_base（中性）/ juggernaut（写实）/ dreamshaper（手绘风格化）；
+                空=默认底模。指定后资产名会加上底模后缀。
         """
         if not prompt.strip() or not asset_name.strip():
             raise ValueError("prompt 和 asset_name 都不能为空")
         _service_or_raise()
         from .. import generate
-        run = generate.start_texture(prompt, asset=asset_name, seed=_seed(seed))
+        run = generate.start_texture(prompt, asset=asset_name, seed=_seed(seed), **({"model": model} if model else {}))
         return run_info(_register(run), run)
 
     @toolset_registry.tool_call

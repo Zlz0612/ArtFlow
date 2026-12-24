@@ -1,0 +1,40 @@
+# 无缝贴图可选的底模（checkpoint）。本目录挂载到 orchestrator 的 /workflows，改完即生效，不用重建镜像。
+#
+# 只能放 SDXL 系的模型：无缝靠把 UNet / VAE 的 Conv2d 改成循环填充（custom_nodes/artflow_nodes），
+# Flux 这类 DiT 模型的主干没有这些卷积，套用同一个工作流得不到无缝结果。
+#
+# 每个模型用自己的步数 / CFG / 采样器：turbo 模型用 25 步、CFG 6.5 会过饱和烧图，不能共用一套参数。
+# 所以「同描述、同 seed」的对比是风格对比，不是严格控制变量的模型评测。
+#
+# 字段：tag 进资产名（T_<资产>_<tag>_D），只能是字母数字；style_prompt 接在描述后面，会写进 metadata。
+# 新增模型：1) services/models/manifests/*.txt 加下载项；2) 这里加一段。
+models:
+  sdxl_base:
+    label: SDXL base（中性）
+    tag: Base
+    ckpt: sd_xl_base_1.0.safetensors
+    steps: 25
+    cfg: 6.5
+    sampler: dpmpp_2m
+    scheduler: karras
+    style_prompt: ""
+  juggernaut:
+    label: Juggernaut XL v9（写实）
+    tag: Juggernaut
+    ckpt: Juggernaut-XL_v9_RunDiffusionPhoto_v2.safetensors
+    steps: 30
+    cfg: 5.0
+    sampler: dpmpp_2m
+    scheduler: karras
+    style_prompt: ""
+  dreamshaper:
+    label: DreamShaper XL Turbo（手绘风格化）
+    tag: DreamShaper
+    ckpt: DreamShaperXL_Turbo_v2_1.safetensors
+    steps: 8
+    cfg: 2.0
+    sampler: dpmpp_sde
+    scheduler: karras
+    # 只靠模型时石材类描述仍偏写实，和 Juggernaut 拉不开；加风格词后才是明显的手绘感
+    # 起作用的主要是 vibrant colors / cel shaded：只写 hand-painted 时（seed 42 实测）仍是写实石头
+    style_prompt: hand-painted cartoon game texture, cel shaded, vibrant colors, thick dark outlines, flat shading

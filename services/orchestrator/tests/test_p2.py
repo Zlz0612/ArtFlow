@@ -28,6 +28,8 @@ MODELS = {
     "IPAdapterModelLoader": "ip-adapter-plus_sdxl_vit-h.safetensors",
     "CLIPVisionLoader": "CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors",
 }
+JUGGERNAUT = "Juggernaut-XL_v9_RunDiffusionPhoto_v2.safetensors"
+DREAMSHAPER = "DreamShaperXL_Turbo_v2_1.safetensors"
 INPUT_KEYS = {"CheckpointLoaderSimple": "ckpt_name", "ControlNetLoader": "control_net_name",
               "IPAdapterModelLoader": "ipadapter_file", "CLIPVisionLoader": "clip_name"}
 
@@ -61,6 +63,7 @@ class FakeComfy:
         self.prompt_state = "running"   # p1 在 ComfyUI 队列里的位置：running / pending
         self.deleted: list[str] = []
         self.out_png = png(64, 64, tileable=True)
+        self.extra_ckpts: list[str] = []     # 除默认底模外还「下载」了哪些
 
     def handler(self, request: httpx.Request) -> httpx.Response:
         path = request.url.path
@@ -71,6 +74,8 @@ class FakeComfy:
             inputs = {}
             if cls in INPUT_KEYS:
                 opts = [] if MODELS[cls] in self.missing_models else [MODELS[cls]]
+                if cls == "CheckpointLoaderSimple":
+                    opts = opts + self.extra_ckpts
                 inputs = {INPUT_KEYS[cls]: ["COMBO", {"options": opts}]}
             return httpx.Response(200, json={cls: {"input": {"required": inputs}}})
         if path == "/upload/image":
@@ -290,6 +295,76 @@ def test_texture_job_derives_pbr(env):
             assert (settings.exchange_dir / o["path"]).exists()
         pbr_row = [t for t in job["timings"] if t["step"] == "pbr_derive"][0]
         assert "seam_score=" in pbr_row["note"]
+
+
+def test_texture_default_model_keeps_previous_behaviour(env):
+    """不选模型：底模、步数、CFG、采样器、资产名都和加模型选择之前一样。"""
+    fake = FakeComfy()
+    app, _, _ = env(fake)
+    with TestClient(app) as client:
+        job = wait_status(client, client.post("/texture", json={"prompt": "x", "asset": "Cobble"}).json()["job_id"])
+        assert job["status"] == "done" and job["asset"] == "Cobble"
+        wf = fake.submitted[0]
+        assert wf["1"]["inputs"]["ckpt_name"] == "sd_xl_base_1.0.safetensors"
+        s = wf["8"]["inputs"]
+        assert (s["steps"], s["cfg"], s["sampler_name"], s["scheduler"]) == (4, 6.5, "dpmpp_2m", "karras")
+
+
+def test_texture_model_uses_its_own_sampling(env):
+    fake = FakeComfy()
+    fake.extra_ckpts = [DREAMSHAPER]
+    app, _, _ = env(fake)
+    with TestClient(app) as client:
+        r = client.post("/texture", json={"prompt": "x", "asset": "Cobble", "model": "dreamshaper"})
+        job = wait_status(client, r.json()["job_id"])
+        assert job["status"] == "done", job["error"]
+        assert {o["name"] for o in job["outputs"] if o["usage"] != "debug"} == {
+            "T_Cobble_DreamShaper_D", "T_Cobble_DreamShaper_N", "T_Cobble_DreamShaper_ORM"}
+        assert job["metadata"]["ArtFlow.Model"] == DREAMSHAPER
+        wf = fake.submitted[0]
+        assert wf["1"]["inputs"]["ckpt_name"] == DREAMSHAPER
+        assert wf["8"]["inputs"]["steps"] == 8 and wf["8"]["inputs"]["cfg"] == 2.0
+        assert wf["8"]["inputs"]["model"] == ["5", 0]            # 仍然走循环填充节点
+        # 显式参数优先于模型推荐值
+        r = client.post("/texture", json={"prompt": "x", "model": "dreamshaper", "steps": 12, "cfg": 3})
+        wait_status(client, r.json()["job_id"])
+        assert fake.submitted[1]["8"]["inputs"]["steps"] == 12 and fake.submitted[1]["8"]["inputs"]["cfg"] == 3
+        r = client.post("/texture", json={"prompt": "x", "model": "nope"})
+        assert r.status_code == 422 and "juggernaut" in r.text
+
+
+def test_texture_compare_same_seed_every_model(env):
+    fake = FakeComfy()
+    app, _, _ = env(fake)
+    with TestClient(app) as client:
+        # 有底模没下载：整组都不提交
+        r = client.post("/texture/compare", json={"prompt": "x"})
+        assert r.status_code == 422 and "-Mode Models" in r.text and client.get("/jobs").json() == []
+        fake.extra_ckpts = [DREAMSHAPER, JUGGERNAUT]
+        assert all(m["installed"] for m in client.get("/texture/models").json()["models"])
+        r = client.post("/texture/compare", json={"prompt": "mossy <b>stone</b>", "asset": "Cobble"})
+        assert r.status_code == 202, r.text
+        body = r.json()
+        done = [wait_status(client, j["job_id"]) for j in body["jobs"]]
+        assert [j["status"] for j in done] == ["done"] * 3
+        assert {j["params"]["seed"] for j in done} == {body["seed"]}
+        assert {w["1"]["inputs"]["ckpt_name"] for w in fake.submitted} == {
+            MODELS["CheckpointLoaderSimple"], DREAMSHAPER, JUGGERNAUT}
+        assert len({j["asset"] for j in done}) == 3
+        data = client.get(f"/compare/{body['compare_id']}/data").json()
+        assert [i["job_id"] for i in data["items"]] == [j["job_id"] for j in body["jobs"]]
+        assert all(i["image_url"] and i["generate_s"] is not None for i in data["items"])
+        assert client.get(f"/compare/{body['compare_id']}").status_code == 200
+        assert client.get("/compare/cmp_nope").status_code == 404
+        assert client.post("/texture/compare?models=juggernaut", json={"prompt": "x"}).status_code == 422
+
+
+def test_tagged_asset_is_idempotent_and_bounded(tmp_path, workflows_dir):
+    from app import texture_models as tm
+
+    m = tm.resolve(make_settings(tmp_path, workflows_dir), "juggernaut")
+    assert tm.tagged_asset(tm.tagged_asset("Cobble", m), m) == "Cobble_Juggernaut"
+    assert len(tm.tagged_asset("A" * 40, m)) == 40
 
 
 def test_flux_profile_falls_back_to_sdxl(env):

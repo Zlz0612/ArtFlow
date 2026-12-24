@@ -12,3 +12,6 @@ tencent/Hunyuan3D-2mini  hunyuan3d-dit-v2-mini-turbo/config.yaml  hy3dgen/tencen
 tencent/Hunyuan3D-2mini  hunyuan3d-dit-v2-mini-turbo/model.fp16.safetensors  hy3dgen/tencent/Hunyuan3D-2mini/hunyuan3d-dit-v2-mini-turbo
 tencent/Hunyuan3D-2mini  hunyuan3d-vae-v2-mini-turbo/config.yaml  hy3dgen/tencent/Hunyuan3D-2mini/hunyuan3d-vae-v2-mini-turbo
 tencent/Hunyuan3D-2mini  hunyuan3d-vae-v2-mini-turbo/model.fp16.safetensors  hy3dgen/tencent/Hunyuan3D-2mini/hunyuan3d-vae-v2-mini-turbo
+# 多模型贴图对比（参数见 services/comfyui/workflows/texture_models.yaml）：写实 / 手绘风格化
+RunDiffusion/Juggernaut-XL-v9  Juggernaut-XL_v9_RunDiffusionPhoto_v2.safetensors  checkpoints
+Lykon/dreamshaper-xl-v2-turbo  DreamShaperXL_Turbo_v2_1.safetensors  checkpoints

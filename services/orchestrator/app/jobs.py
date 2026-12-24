@@ -185,6 +185,13 @@ class JobStore:
             rows = conn.execute("SELECT * FROM jobs WHERE batch_id = ? ORDER BY job_id", (batch_id,)).fetchall()
         return [self._row(r) for r in rows]
 
+    def by_compare(self, compare_id: str) -> list[dict[str, Any]]:
+        """一次多模型对比里的任务，按提交顺序。"""
+        with self._connect() as conn:
+            rows = conn.execute("SELECT * FROM jobs WHERE json_extract(params, '$.compare_id') = ? "
+                                "ORDER BY rowid", (compare_id,)).fetchall()
+        return [self._row(r) for r in rows]
+
     def recover_after_restart(self) -> list[str]:
         """running → failed（中断）；返回仍是 queued 的 job_id（按创建顺序），供 worker 重新入队。"""
         with self._lock, self._connect() as conn:

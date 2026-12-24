@@ -14,6 +14,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field, field_validator
 
+from . import texture_models
 from .config import Settings
 
 # 档位 IMAGE_MODEL_FAMILY → 工作流文件。Flux 版本尚未实现（需要 16GB 机器实测），先回退 SDXL。
@@ -62,8 +63,11 @@ class TextureParams(BaseModel):
     seed: int | None = None
     width: int | None = Field(None, ge=512, le=2048)
     height: int | None = Field(None, ge=512, le=2048)
-    steps: int | None = Field(None, ge=1, le=80)
-    cfg: float = Field(6.5, ge=1.0, le=15.0)
+    # 底模：texture_models.yaml 里的 key；None = 档位默认底模
+    model: str | None = None
+    steps: int | None = Field(None, ge=1, le=80)              # None = 用该模型的推荐值
+    cfg: float | None = Field(None, ge=1.0, le=15.0)          # None = 用该模型的推荐值
+    compare_id: str | None = None                             # 多模型对比时由 /texture/compare 填
     normal_strength: float = Field(2.0, ge=0.0, le=10.0)
     roughness_base: float = Field(0.7, ge=0.0, le=1.0)
     # 自动在 prompt 前加「seamless tileable texture, top-down」等约束
@@ -195,15 +199,24 @@ def build_concept(template: dict[str, Any], settings: Settings, p: ConceptParams
 T_CKPT, T_POS, T_NEG, T_LATENT, T_SAMPLER, T_SAVE = "1", "2", "3", "7", "8", "10"
 
 
+def texture_steps(settings: Settings, p: TextureParams, model: texture_models.TextureModel) -> int:
+    """显式指定 > 选了模型时用模型推荐值 > 档位的 GEN_STEPS（没选模型时保持原行为）。"""
+    return p.steps or (model.steps if p.model else settings.gen_steps)
+
+
 def build_texture(template: dict[str, Any], settings: Settings, p: TextureParams, seed: int,
                   job_id: str) -> dict[str, Any]:
+    model = texture_models.resolve(settings, p.model)
     wf = _strip_meta(copy.deepcopy(template))
-    wf[T_CKPT]["inputs"]["ckpt_name"] = settings.image_ckpt
-    wf[T_POS]["inputs"]["text"] = (TEXTURE_HINT if p.add_texture_hint else "") + p.prompt
+    wf[T_CKPT]["inputs"]["ckpt_name"] = model.ckpt
+    wf[T_POS]["inputs"]["text"] = ((TEXTURE_HINT if p.add_texture_hint else "") + p.prompt
+                                   + (f", {model.style_prompt}" if model.style_prompt else ""))
     wf[T_NEG]["inputs"]["text"] = p.negative
     wf[T_LATENT]["inputs"].update(width=p.width or settings.gen_width,
                                   height=p.height or settings.gen_height)
-    wf[T_SAMPLER]["inputs"].update(seed=seed, steps=p.steps or settings.gen_steps, cfg=p.cfg)
+    wf[T_SAMPLER]["inputs"].update(seed=seed, steps=texture_steps(settings, p, model),
+                                   cfg=p.cfg if p.cfg is not None else model.cfg,
+                                   sampler_name=model.sampler, scheduler=model.scheduler)
     wf[T_SAVE]["inputs"]["filename_prefix"] = f"artflow/{job_id}/texture"
     return wf
 

@@ -74,12 +74,34 @@ Tools → ArtFlow → **概念图 / 贴图生成**（`EUW_ArtFlow_Concept`）：
 - 概念图任务：`T_<Asset>_Concept_D`
 - 贴图任务：`T_<Asset>_D` / `_N`（DirectX 法线）/ `_ORM`（R=AO，G=粗糙度，B=金属度 0），外加 `MI_<Asset>`，父材质是 `M_ArtFlow_Prop`
 
+### 多个底模
+
+贴图可以指定底模，清单在 `services/comfyui/workflows/texture_models.yaml`，改完即生效，不用重建镜像。
+
+| key | 画风 | 步数 / CFG / 采样器 |
+|---|---|---|
+| `sdxl_base` | 中性（不选时的默认值） | 25 / 6.5 / dpmpp_2m |
+| `juggernaut` | 写实 | 30 / 5.0 / dpmpp_2m |
+| `dreamshaper` | 手绘风格化（turbo），自动附加风格词 | 8 / 2.0 / dpmpp_sde |
+
+`dreamshaper` 配了 `style_prompt`（hand-painted cartoon game texture, cel shaded, vibrant colors…），接在描述后面，并写进 metadata 和对比页。实测只换模型不加词时，`mossy cobblestone` 出来仍偏写实，和 `juggernaut` 拉不开。所以它的手绘感来自「模型 + 风格词」，不全是模型的功劳。
+
+- 面板：「贴图底模」选一个，点「生成无缝贴图」；或点「多模型对比」，所有底模各出一套。
+- 指定底模后资产名带后缀，例如 `T_Cobble_Juggernaut_D`、`MI_Cobble_Juggernaut`。
+- 「打开对比页」并排显示结果、耗时和参数，可切 1×1 / 2×2 / 3×3 平铺。
+- 「场景对比 / 切换材质」第一次点在视口前方摆展台（墙、地各 3×3 块平面 + 球）并把视口对准它，再点换下一套材质，机位不动。摆放和切换都能 Ctrl+Z。
+- metadata 记录实际用的 `ArtFlow.Model`、`ArtFlow.ModelName`、`ArtFlow.Sampling`、`ArtFlow.StylePrompt`、`ArtFlow.CompareId`。
+
+为什么只支持 SDXL 系：无缝靠把 UNet / VAE 的 Conv2d 改成环形填充。Flux 的主干是 Transformer，没有这些卷积，套用同一工作流得不到无缝结果，要另做接缝修补。
+
 ### Python（Output Log）
 
 ```python
 from artflow import generate
 generate.start_concept("weathered wooden treasure chest, painterly", style_ref="placeholder", seed=42)
 generate.start_texture("mossy cobblestone", asset="Cobble")
+generate.start_texture("mossy cobblestone", asset="Cobble", model="juggernaut")
+generate.start_texture_compare("mossy cobblestone", asset="Cobble", seed=42)
 ```
 
 ### HTTP 接口（orchestrator :8765）
@@ -88,6 +110,9 @@ generate.start_texture("mossy cobblestone", asset="Cobble")
 |---|---|
 | `POST /concept` | multipart：`params`（JSON）+ `depth` / `lineart` PNG（必填）+ `normal`（可选）；单文件 ≤ 16 MB |
 | `POST /texture` | JSON：`prompt`、`asset`、`seed`、`normal_strength`、`roughness_base`… |
+| `POST /texture/compare?models=a,b` | 同描述、同 seed，每个底模一个任务；`models` 不传 = 全部。有底模没下载时整组不提交 |
+| `GET /texture/models` | 可选底模、推荐参数、是否已下载 |
+| `GET /compare/{id}` | 对比页（HTML） |
 | `GET /jobs/{id}` | 状态、每步耗时、`total_server_s`、产物 URL、metadata |
 | `POST /jobs/{id}/cancel` | 排队中直接取消；运行中调 ComfyUI `/interrupt` |
 | `POST /jobs/{id}/timings` | UE 回报 `ue_*` 步骤耗时 |
@@ -128,6 +153,20 @@ generate.start_texture("mossy cobblestone", asset="Cobble")
 
 **这些不是「概念 → 引擎可用」的完整耗时。** 那要等 P3（出模）和 P7（基准集）跑完。简历里的「约 3 小时 → 50 分钟」现在还不能用这一页的数字去支撑。
 
+### 多底模对比（2026-12-24，同一台机器）
+
+`mossy cobblestone`，seed 42，1024×1024，从 UE 面板点「多模型对比」发起（`cmp_20261224_091808_742f43`）。单次测量，不是多次平均。
+
+| 底模 | ComfyUI 生成（含加载模型） | 接缝分 | 导入后规范检查 | 画风 |
+|---|---|---|---|---|
+| SDXL base | 27.4 s | 0.900 | 0 Error / 0 Warning | 白色圆石、厚苔藓 |
+| Juggernaut XL v9 | 29.4 s | 1.020 | 0 Error / 0 Warning | 写实灰石板 |
+| DreamShaper XL Turbo + 风格词 | 21.3 s | 1.077 | 0 Error / 0 Warning | 手绘描边、高饱和 |
+
+- 从点按钮到三套材质全部入库：86 s。
+- 同一天另外两轮的单模型生成时间在 24–42 s 之间，第一轮最慢（41.9 / 33.4 / 29.5 s）。
+- **显存被占时会慢一个数量级。** 另开着一个 UE 5.1 工程时，Juggernaut 跑了 15 分钟只到 23/30 步，只能取消。出图和录屏时只开 ArtFlowDemo。
+
 ## 5. 已知限制与失败案例
 
 - **Flux 没做。** mid/high 档现在也跑 SDXL。metadata 里会写 `ArtFlow.Note`，不会悄悄换模型。
@@ -141,6 +180,7 @@ generate.start_texture("mossy cobblestone", asset="Cobble")
   - metadata tag 不进事务（`set_metadata_tag` 写在包级 MetaData 里），撤销后 tag 还在。我们认为来源记录保留下来反而更安全。
   - 要整体撤掉一次生成，删除 `<job_id>` 目录即可。
 - **踩过的坑（已解决，记下来供排查）：**
+  - 编辑器启动后第一次截图，截图材质的着色器还没就绪，引擎悄悄换成默认材质，深度 / 线稿 / 法线三张都成了普通光照画面，概念图随之变差，自测也没发现（2026-12-08 和 12-24 各中一次）。现在截图前先让材质输出全白、全黑各一次并读回像素核对，没生效就等编译，等不到就报错。
   - SceneCapture 设了 `capture_every_frame=False` 后，后处理材质不生效，截出来是普通光照画面。要同时设 `always_persist_rendering_state=True`。
   - Interchange 导入的贴图不能撤销，改用 TextureFactory。
   - `ToolsetLibrary.undo_transaction()` 默认 `can_redo=False`，会把这条记录直接丢掉。要传 `True`。Redo 没有 Python API，只能用控制台命令 `TRANSACTION REDO`。

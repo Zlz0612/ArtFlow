@@ -12,6 +12,8 @@ UE 侧步骤耗时（ue_capture / ue_upload / ue_fetch / ue_import）在结束�
     from artflow import generate
     generate.start_concept("weathered wooden treasure chest, painterly")
     generate.start_texture("mossy cobblestone", asset="Cobble")
+    generate.start_texture("mossy cobblestone", asset="Cobble", model="juggernaut")   # 指定底模
+    generate.start_texture_compare("mossy cobblestone", asset="Cobble")               # 每个底模各出一套
     generate.start_mesh_from_selection(target_height_m=0.8)     # P3：选中一张概念图贴图 → 图生 3D
     generate.start_mesh(image_path="E:/ArtFlow/refs/crate.png", asset="Crate")
     generate.start_vfx("fire", "campfire flames")               # P4：一句描述 → 序列帧 → Flipbook → Niagara
@@ -336,6 +338,66 @@ class GenerationRun:
                          name="ArtFlowCancel")
 
 
+class TextureCompare:
+    """多模型贴图对比：服务端一次建好 N 个任务（同描述、同 seed），这里给每个任务挂一个 GenerationRun。
+
+    on_status(compare, run) 在任何一个子任务状态变化时回调；run 为 None 表示提交阶段。"""
+
+    def __init__(self, params: dict, models: list[str] | None = None, on_status=None) -> None:
+        self.params, self.models, self.on_status = params, models, on_status
+        self.state, self.message = "init", ""
+        self.compare_id = self.url = None
+        self.runs: list[GenerationRun] = []
+
+    def start(self) -> "TextureCompare":
+        path = "/texture/compare" + (f"?models={','.join(self.models)}" if self.models else "")
+        self._set("uploading", "提交对比任务")
+
+        def _done(r: dict) -> None:
+            if not r["ok"]:
+                self._set("failed", f"提交失败：{r['error']}")
+                return
+            v = r["value"]
+            self.compare_id, self.url = v["compare_id"], v["url"]
+            self.runs = [GenerationRun("texture", dict(j["params"]), on_status=self._on_child) for j in v["jobs"]]
+            self.state = "running"
+            for run, job in zip(self.runs, v["jobs"]):
+                RUNS.append(run)
+                run._on_submitted(job)
+
+        client.run_async(lambda: client.post_json(path, self.params), _done, name="ArtFlowCompare")
+        return self
+
+    def _set(self, state: str, message: str, run: "GenerationRun | None" = None) -> None:
+        self.state, self.message = state, message
+        if self.on_status:
+            self.on_status(self, run)
+
+    def _on_child(self, run: "GenerationRun") -> None:
+        ended = [r for r in self.runs if r.state in TERMINAL]
+        ok = sum(r.state == "done" for r in ended)
+        if len(ended) < len(self.runs):
+            self._set("running", f"已完成 {ok}/{len(self.runs)}", run)
+        elif ok == len(self.runs):
+            self._set("done", f"{ok} 个底模全部完成", run)
+        else:
+            state = "cancelled" if any(r.state == "cancelled" for r in ended) else "failed"
+            self._set(state, f"{ok}/{len(self.runs)} 个底模完成", run)
+
+    def materials(self) -> list[tuple[str, str]]:
+        """[(底模 tag, MI 路径)]，给 compare_stage 用。tag 是资产名最后一段。"""
+        out = []
+        for r in self.runs:
+            for path in (r.import_result or {}).get("assets", []):
+                if path.rsplit("/", 1)[-1].startswith("MI_"):
+                    out.append((path.rsplit("_", 1)[-1], path))
+        return out
+
+    def cancel(self) -> None:
+        for r in self.runs:
+            r.cancel()
+
+
 # ---------------------------------------------------------------- 便捷入口
 
 def start_concept(prompt: str, asset: str | None = None, style_ref: str | None = None, seed: int | None = None,
@@ -356,6 +418,15 @@ def start_texture(prompt: str, asset: str = "Surface", seed: int | None = None, 
     if seed is not None:
         params["seed"] = seed
     return GenerationRun("texture", params, on_status).start()
+
+
+def start_texture_compare(prompt: str, asset: str = "Surface", seed: int | None = None,
+                          models: list[str] | None = None, on_status=None, **extra) -> TextureCompare:
+    """同一描述、同一 seed，每个底模各出一套贴图 + MI。models 不传 = texture_models.yaml 里的全部。"""
+    params = {"prompt": prompt, "asset": asset, **extra}
+    if seed is not None:
+        params["seed"] = seed
+    return TextureCompare(params, models, on_status).start()
 
 
 def start_mesh(source_job: str | None = None, image_path: str | None = None, asset: str | None = None,
