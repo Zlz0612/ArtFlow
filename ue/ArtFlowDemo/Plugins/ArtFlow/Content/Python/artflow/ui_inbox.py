@@ -19,6 +19,7 @@ import unreal
 
 from . import autoimport, client
 from .ui import _has_prop, find_child, spawn_panel
+from .ui_events import bind_event, release_events
 
 PANEL_ASSET = "/ArtFlow/UI/EUW_ArtFlow_Inbox"
 
@@ -34,15 +35,16 @@ def open_panel():
     if widget is None:
         return None
     _STATE["widget"] = widget
+    release_events("inbox")
     imp = autoimport.get()
     cb = _w("CbAutoImport")
     cb.set_is_checked(imp.enabled)
-    cb.on_check_state_changed.add_callable(_on_toggle)
+    bind_event("inbox", cb.on_check_state_changed, _on_toggle)
     _w("IntervalText").set_text(unreal.Text(f"{imp.interval_s:g}"))
-    _w("IntervalText").on_text_committed.add_callable(_on_interval)
-    _w("BtnPullNow").on_clicked.add_callable(lambda: autoimport.get().pull_now())
-    _w("BtnOpenReview").on_clicked.add_callable(on_open_review)
-    _w("BtnOpenFolder").on_clicked.add_callable(on_open_folder)
+    bind_event("inbox", _w("IntervalText").on_text_committed, _on_interval)
+    bind_event("inbox", _w("BtnPullNow").on_clicked, lambda: autoimport.get().pull_now())
+    bind_event("inbox", _w("BtnOpenReview").on_clicked, on_open_review)
+    bind_event("inbox", _w("BtnOpenFolder").on_clicked, on_open_folder)
     if _refresh not in imp.listeners:
         imp.listeners.append(_refresh)
     from . import ui_style

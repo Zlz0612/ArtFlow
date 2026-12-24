@@ -21,6 +21,7 @@ import unreal
 
 from . import generate
 from .ui import _has_prop, find_child, spawn_panel
+from .ui_events import bind_event, release_events
 
 PANEL_ASSET = "/ArtFlow/UI/EUW_ArtFlow_Mesh"
 COLLISIONS = ("convex", "box", "decomp", "none")
@@ -42,9 +43,10 @@ def open_panel():
     if widget is None:
         return None
     _STATE["widget"] = widget
+    release_events("mesh")
     for name, fn in (("BtnGenerate", on_generate), ("BtnCancel", on_cancel), ("BtnUseSelection", on_use_selection),
                      ("BtnOpenFolder", on_open_folder), ("BtnOpenReport", on_open_report)):
-        _w(name).on_clicked.add_callable(fn)
+        bind_event("mesh", _w(name).on_clicked, fn)
     for combo, opts in (("CollisionCombo", COLLISIONS), ("TexSizeCombo", TEX_SIZES)):
         c = _w(combo)
         c.clear_options()

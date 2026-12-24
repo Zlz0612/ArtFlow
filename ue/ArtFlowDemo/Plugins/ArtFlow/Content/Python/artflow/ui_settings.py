@@ -21,6 +21,7 @@ import os
 import unreal
 
 from . import ui_style
+from .ui_events import bind_event, release_events
 
 PANEL_ASSET = "/ArtFlow/UI/EUW_ArtFlow_Rules"
 ALL_CATEGORIES = "全部类别"
@@ -90,6 +91,7 @@ def bind(widget) -> None:
     from .validation.config import load_config
 
     _S["widget"] = widget
+    release_events("rules")
     _S["model"] = settings.SettingsModel.from_config(load_config(), validation.rule_table())
 
     combo = _w("CategoryCombo")
@@ -98,13 +100,13 @@ def bind(widget) -> None:
     for label in settings.CATEGORY_LABELS.values():
         combo.add_option(label)
     combo.set_selected_option(ALL_CATEGORIES)
-    combo.on_selection_changed.add_callable(lambda item, how: refresh())
-    _w("SearchText").on_text_changed.add_callable(lambda text: refresh())
-    _w("CbOnlyModified").on_check_state_changed.add_callable(lambda checked: refresh())
-    _w("BtnSave").on_clicked.add_callable(on_save)
-    _w("BtnDiscard").on_clicked.add_callable(on_discard)
-    _w("BtnResetAll").on_clicked.add_callable(on_reset_all)
-    _w("BtnOpenFolder").on_clicked.add_callable(on_open_folder)
+    bind_event("rules", combo.on_selection_changed, lambda item, how: refresh())
+    bind_event("rules", _w("SearchText").on_text_changed, lambda text: refresh())
+    bind_event("rules", _w("CbOnlyModified").on_check_state_changed, lambda checked: refresh())
+    bind_event("rules", _w("BtnSave").on_clicked, on_save)
+    bind_event("rules", _w("BtnDiscard").on_clicked, on_discard)
+    bind_event("rules", _w("BtnResetAll").on_clicked, on_reset_all)
+    bind_event("rules", _w("BtnOpenFolder").on_clicked, on_open_folder)
     _status("")
     ui_style.style_tree(ui_style.root_of(_w("RuleList")))
     refresh()
@@ -138,6 +140,7 @@ def refresh() -> None:
     """按筛选条件重建列表。"""
     container = _w("RuleList")
     container.clear_children()
+    release_events("rules.rows")
     _S["rows"] = {}
     current_category = None
     for meta in _visible_rules():
@@ -171,7 +174,7 @@ def _add_rule_row(container, meta: dict) -> None:
     if locked:
         cb.set_is_enabled(False)
     else:
-        cb.on_check_state_changed.add_callable(functools.partial(_on_enabled, rid))
+        bind_event("rules.rows", cb.on_check_state_changed, functools.partial(_on_enabled, rid))
     _pad(row.add_child(cb))
 
     title = _text(row, f"{rid:9} {meta['title']}" + ("  [锁定]" if locked else ""), _NORMAL, tip)
@@ -185,14 +188,14 @@ def _add_rule_row(container, meta: dict) -> None:
     if locked:
         combo.set_is_enabled(False)
     else:
-        combo.on_selection_changed.add_callable(functools.partial(_on_severity, rid))
+        bind_event("rules.rows", combo.on_selection_changed, functools.partial(_on_severity, rid))
     _pad(row.add_child(_fixed(row, combo, 90)))
 
     reset = unreal.new_object(unreal.Button, outer=row)
     ui_style.style_button(reset, "normal", pad=(8, 2, 8, 2))
     reset.add_child(_text(reset, "恢复默认"))
     reset.set_tool_tip_text(unreal.Text("这条规则和它的阈值恢复项目默认（保存后生效）"))
-    reset.on_clicked.add_callable(functools.partial(_on_reset_rule, rid))
+    bind_event("rules.rows", reset.on_clicked, functools.partial(_on_reset_rule, rid))
     _pad(row.add_child(reset))
     _pad(container.add_child(row), top=3.0)
 
@@ -217,7 +220,7 @@ def _add_item_row(container, s) -> dict:
     if s.locked:
         box.set_is_read_only(True)
     else:
-        box.on_text_committed.add_callable(functools.partial(_on_value, s.key))
+        bind_event("rules.rows", box.on_text_committed, functools.partial(_on_value, s.key))
     _pad(row.add_child(_fixed(row, box, 110)))
     _pad(row.add_child(_text(row, s.unit, _GREY)))
     hint = _text(row, "", _GREY)

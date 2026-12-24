@@ -22,6 +22,8 @@ import webbrowser
 
 import unreal
 
+from .ui_events import bind_event, release_events
+
 PANEL_ASSET = "/ArtFlow/UI/EUW_ArtFlow_Validator"
 PANEL_TAB_ID = "ArtFlowValidatorTab"
 DEFAULT_SCAN_PATH = "/Game/ArtFlow"
@@ -82,16 +84,17 @@ def _has_prop(obj, name) -> bool:
 def bind(widget) -> None:
     """按控件名绑定事件。重复打开面板时会重新绑定到新实例。"""
     _STATE["widget"] = widget
+    release_events("validator")
     path_text = _w(widget, "PathText")
     if not str(path_text.get_text()):
         path_text.set_text(unreal.Text(DEFAULT_SCAN_PATH))
-    _w(widget, "BtnUseSelected").on_clicked.add_callable(on_use_selected)
-    _w(widget, "BtnScan").on_clicked.add_callable(on_scan)
-    _w(widget, "BtnSelectAll").on_clicked.add_callable(on_select_all)
-    _w(widget, "BtnFix").on_clicked.add_callable(on_fix)
-    _w(widget, "BtnOpenReport").on_clicked.add_callable(on_open_report)
+    bind_event("validator", _w(widget, "BtnUseSelected").on_clicked, on_use_selected)
+    bind_event("validator", _w(widget, "BtnScan").on_clicked, on_scan)
+    bind_event("validator", _w(widget, "BtnSelectAll").on_clicked, on_select_all)
+    bind_event("validator", _w(widget, "BtnFix").on_clicked, on_fix)
+    bind_event("validator", _w(widget, "BtnOpenReport").on_clicked, on_open_report)
     if _has_prop(widget, "BtnRules") and widget.get_editor_property("BtnRules") is not None:
-        _w(widget, "BtnRules").on_clicked.add_callable(on_open_rules)
+        bind_event("validator", _w(widget, "BtnRules").on_clicked, on_open_rules)
     from . import ui_style
 
     ui_style.style_tree(ui_style.root_of(_w(widget, "IssueList")))

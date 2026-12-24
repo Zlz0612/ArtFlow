@@ -21,6 +21,7 @@ from . import materials
 
 FOV_DEG = 30.0       # 窄视角，透视变形小，接近概念图常用的构图
 FRAME_MARGIN = 1.08  # 包围球外再留一点边
+WARMUP_TRIES = 3          # 截图材质没就绪时，最多等几轮着色器编译
 PASSES = (("depth", materials.MODE_DEPTH), ("normal", materials.MODE_NORMAL),
           ("lineart", materials.MODE_LINEART))
 # 截图时关掉的显示项：不影响 GBuffer，但会让输出带上额外的东西或变慢
@@ -121,6 +122,33 @@ def _setup_component(comp, rt, mid, actors) -> None:
         unreal.EngineShowFlagsSetting(show_flag_name=n, enabled=False) for n in _SHOW_FLAGS_OFF])
 
 
+def _material_active(world, comp, rt, mid) -> bool:
+    """截图材质是否真的生效：让它依次输出全白、全黑，读回一个像素核对。
+
+    白：NearDist / FarDist 取极大值，所有像素都算「在物体上、比近平面还近」；黑：FarDist=0，所有像素都算背景。"""
+    mid.set_scalar_parameter_value("Mode", materials.MODE_DEPTH)
+    for near, far, white in ((1e20, 1e21, True), (0.0, 0.0, False)):
+        mid.set_scalar_parameter_value("NearDist", near)
+        mid.set_scalar_parameter_value("FarDist", far)
+        comp.capture_scene()
+        c = unreal.RenderingLibrary.read_render_target_pixel(world, rt, 2, 2)
+        if not all((v > 250) if white else (v < 5) for v in (c.r, c.g, c.b)):
+            return False
+    return True
+
+
+def _wait_material(world, comp, rt, mid) -> None:
+    """编辑器启动后第一次截图时，材质的着色器还没就绪，引擎会用默认材质代替且不报错，
+    三张控制图都变成普通光照画面。这里等到材质生效为止，等不到就报错，不把错图交给 ComfyUI。"""
+    for _ in range(WARMUP_TRIES):
+        if _material_active(world, comp, rt, mid):
+            return
+        unreal.log("[ArtFlow] 截图材质还没编译好，等待着色器编译")
+        unreal.AutomationLibrary.finish_loading_before_screenshot()
+    if not _material_active(world, comp, rt, mid):
+        raise CaptureError(f"截图材质没有生效，控制图不可用：检查 {materials.CAPTURE_MATERIAL} 是否编译报错")
+
+
 def capture(out_dir: str, size: int = 1024, actors=None, line_width: float = 1.5) -> CaptureResult:
     """截三张控制图到 out_dir，返回 CaptureResult。actors 为空时取当前选中。"""
     t0 = time.perf_counter()
@@ -136,8 +164,6 @@ def capture(out_dir: str, size: int = 1024, actors=None, line_width: float = 1.5
     rt = unreal.RenderingLibrary.create_render_target2d(
         world, size, size, unreal.TextureRenderTargetFormat.RTF_RGBA8, unreal.LinearColor(0, 0, 0, 1))
     mid = unreal.MaterialLibrary.create_dynamic_material_instance(world, mat)
-    for name, value in (("NearDist", cam["near"]), ("FarDist", cam["far"]), ("LineWidth", line_width)):
-        mid.set_scalar_parameter_value(name, value)
 
     sub = _actor_sub()
     prev_selection = sub.get_selected_level_actors()
@@ -151,6 +177,9 @@ def capture(out_dir: str, size: int = 1024, actors=None, line_width: float = 1.5
             raise CaptureError("生成临时 SceneCapture2D 失败")
         comp = capture_actor.get_component_by_class(unreal.SceneCaptureComponent2D)
         _setup_component(comp, rt, mid, actors)
+        _wait_material(world, comp, rt, mid)
+        for name, value in (("NearDist", cam["near"]), ("FarDist", cam["far"]), ("LineWidth", line_width)):
+            mid.set_scalar_parameter_value(name, value)
         for name, mode in PASSES:
             mid.set_scalar_parameter_value("Mode", mode)
             comp.capture_scene()

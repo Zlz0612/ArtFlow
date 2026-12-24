@@ -18,6 +18,7 @@ import unreal
 
 from . import generate
 from .ui import _has_prop, find_child, spawn_panel
+from .ui_events import bind_event, release_events
 
 PANEL_ASSET = "/ArtFlow/UI/EUW_ArtFlow_VFX"
 PRESETS = ("fire", "smoke", "magic_ring")
@@ -39,9 +40,10 @@ def open_panel():
     if widget is None:
         return None
     _STATE["widget"] = widget
+    release_events("vfx")
     for name, fn in (("BtnGenerate", on_generate), ("BtnCancel", on_cancel), ("BtnOpenFolder", on_open_folder),
                      ("BtnSelectActor", on_select_actor), ("BtnOpenReport", on_open_report)):
-        _w(name).on_clicked.add_callable(fn)
+        bind_event("vfx", _w(name).on_clicked, fn)
     for combo, opts in (("PresetCombo", PRESETS), ("FramesCombo", FRAMES)):
         c = _w(combo)
         c.clear_options()
