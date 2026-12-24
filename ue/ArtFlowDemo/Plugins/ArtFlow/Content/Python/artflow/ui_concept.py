@@ -2,7 +2,8 @@
 
 EUW 由 Unreal MCP（UMGToolSet）创建，只放按名字约定的控件，逻辑全在这里 + artflow/generate.py。
 需要的控件（名字必须一致，勾选 Is Variable）：
-    PromptText (MultiLineEditableTextBox)   描述
+    PromptText (MultiLineEditableTextBox)   ① 物体描述，只给概念图用
+    SurfaceText (MultiLineEditableTextBox)  ② 表面材质描述，只给无缝贴图和多模型对比用
     AssetText (EditableTextBox)              资产名，留空 = 用选中网格名（概念图）/ Surface（贴图）
     SeedText (EditableTextBox)               留空 = 随机
     StyleCombo (ComboBoxString)              风格参考：自动 / refs 目录里的文件 / 占位图 / 不用
@@ -138,10 +139,13 @@ def _style_value() -> str | None:
 
 
 # ---------------------------------------------------------------- 参数
-def _common_params() -> dict | None:
-    prompt = str(_w("PromptText").get_text()).strip()
+def _common_params(surface: bool = False) -> dict | None:
+    """surface=True 取表面材质描述。旧版面板资产没有 SurfaceText，退回共用的 PromptText。"""
+    split = _has_prop(_STATE["widget"], "SurfaceText")
+    prompt = str(_w("SurfaceText" if surface and split else "PromptText").get_text()).strip()
     if not prompt:
-        _set_status("先填写描述（prompt）。")
+        _set_status("先在 ② 填写表面材质描述，例如 old wooden planks。" if surface
+                    else "先在 ① 填写物体描述，例如 weathered wooden treasure chest。")
         return None
     params: dict = {"prompt": prompt}
     asset = str(_w("AssetText").get_text()).strip()
@@ -184,7 +188,7 @@ def on_concept() -> None:
 def on_texture() -> None:
     if _busy():
         return
-    params = _common_params()
+    params = _common_params(surface=True)
     if params is None:
         return
     params.setdefault("asset", "Surface")
@@ -204,7 +208,7 @@ def on_texture() -> None:
 def on_compare() -> None:
     if _busy():
         return
-    params = _common_params()
+    params = _common_params(surface=True)
     if params is None:
         return
     params.setdefault("asset", "Surface")

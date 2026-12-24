@@ -2,7 +2,7 @@
 
 **把 ComfyUI、图生 3D、Blender 无头处理和 UE 5.8 编辑器串成一条可演示、可度量的道具管线。从一句描述到引擎里能直接摆放的道具，全程有耗时记录；编辑器工具通过 Unreal MCP 开放给 LLM Agent。**
 
-> **使用说明（全流程 + 每个面板怎么用）：[docs/usage.md](docs/usage.md)**
+> **使用说明（全流程 + 每个面板怎么用）：[docs/usage.md](docs/usage.md)** · **出图与录像操作手册（照着点就能完成）：[docs/operation_manual.md](docs/operation_manual.md)**
 >
 > 指标页：**[docs/metrics.md](docs/metrics.md)**（20 个道具的实测基准，口径和局限写在同一页）· 简历条目核对：[docs/resume_check.md](docs/resume_check.md)
 
@@ -152,7 +152,7 @@ ArtFlow/
 
 ## 文档索引
 
-- 使用说明：[usage.md](docs/usage.md)
+- 使用说明：[usage.md](docs/usage.md) · 出图与录像操作手册：[operation_manual.md](docs/operation_manual.md)
 - 环境与选型：[environment.md](docs/environment.md) · [setup.md](docs/setup.md) · [comfyui.md](docs/comfyui.md) · [meshgen.md](docs/meshgen.md)
 - 模块：见上面的「模块」表
 - 度量：[metrics.md](docs/metrics.md) · [benchmark.md](docs/benchmark.md) · [baseline_howto.md](docs/baseline_howto.md) · [resume_check.md](docs/resume_check.md)
