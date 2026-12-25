@@ -1,6 +1,6 @@
 {
 	"FileVersion": 3,
-	"EngineAssociation": "5.8",
+	"EngineAssociation": "5.9",
 	"Category": "",
 	"Description": "ArtFlow 演示工程：AI 美术资产管线的 UE 侧（纯蓝图工程，工具代码在 Plugins/ArtFlow）",
 	"Plugins": [
