@@ -62,7 +62,7 @@ flowchart LR
 | P0 | 环境与骨架 | Docker + GPU 直通，按显存自动选档位，UE 插件骨架 + Unreal MCP | `docs/demo/gif/setup.gif`（待录制） | [setup](docs/setup.md) · [演示](docs/demo/setup.md) · [环境](docs/environment.md) |
 | P1 | 资产规范检查 | 51 条规则，HTML / CSV 报告，24 条一键修复（19 条可 Ctrl+Z） | `docs/demo/gif/validation.gif`（待录制） | [validation](docs/validation.md) · [演示](docs/demo/validation.md) |
 | P2 | 概念图 / 贴图 | 选中白模 → 截深度 / 法线 / 线稿 → 概念图；一句话 → 无缝贴图 + MI | `docs/demo/gif/concept_texture.gif`（待录制） | [concept_texture](docs/concept_texture.md) · [演示](docs/demo/concept_texture.md) |
-| P3 | 图生 3D → UE | 概念图 → Hunyuan3D → Blender 减面 / UV / UCX / LOD → 自动导入建 MI | `docs/demo/gif/mesh_pipeline.gif`（待录制） | [mesh_pipeline](docs/mesh_pipeline.md) · [演示](docs/demo/mesh_pipeline.md) |
+| P3 | 图生 3D → UE | 概念图 → Hunyuan3D → Blender 减面 / UV / UCX / LOD → 自动导入建 MI | `docs/demo/gif/mesh_pipeline.gif`（待录制） | [mesh_pipeline](docs/mesh_pipeline.md) · [演示](docs/demo/mesh_pipeline.md) · [多角度贴图](docs/multiview_texture.md) |
 | P4 | 特效 Flipbook | 一句描述 → 循环序列帧 → 图集 → SubUV 材质 → Niagara 预览 | `docs/demo/gif/vfx_flipbook.gif`（待录制） | [vfx_flipbook](docs/vfx_flipbook.md) · [演示](docs/demo/vfx_flipbook.md) |
 | P5 | Agent | 47 个编辑器工具经 Unreal MCP 开放给 LLM；写操作走事务，批量先 plan 再 confirm | `docs/demo/gif/agent.gif`（待录制） | [agent](docs/agent.md) · [演示](docs/demo/agent.md) · [10 条指令](docs/agent_prompts.md) |
 | P6 | Dify 工作流 | 需求单 → LLM 拆成固定 JSON → 批量出图 → 审核页勾选 → UE 后台自动入库 | `docs/demo/gif/dify_workflow.gif`（待录制） | [dify_workflow](docs/dify_workflow.md) · [演示](docs/demo/dify_workflow.md) |

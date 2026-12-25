@@ -16,6 +16,9 @@ P3 图生 3D（kind=mesh）额外的步骤：
     meshgen_generate  提交 meshgen → 拿到网格（含模型加载、抠图；note 里有后端和显存峰值）
     meshgen_download  下载 GLB 和抠图后的输入
     blender_process   清理 / 减面 / UV / 烘焙 / 碰撞 / LOD / 导出 FBX（note 里有每步面数和 UV 重叠）
+    texture_views     （多角度贴图）四视角深度 / 线稿拼成控制图并上传
+    comfyui_generate  （多角度贴图）四视角一次画完
+    texture_project   （多角度贴图）逐像素投回低模 UV（note 里有画到的像素占比）
     texture_pack      Pillow：法线 OpenGL→DirectX、打包 ORM、BaseColor 统一尺寸
 P4 特效序列帧（kind=vfx）额外的步骤：
     drive_frames      程序化生成驱动帧（周期噪声，首尾循环）并以网格图上传
@@ -43,7 +46,7 @@ import httpx
 from PIL import Image
 
 from . import mesh as meshlib
-from . import flipbook, pbr, refs, texture_models, vfx_drive
+from . import flipbook, multiview, pbr, refs, texture_models, vfx_drive
 from .comfy import ComfyClient, ComfyError
 from .config import Settings
 from .jobs import JobStore, now_iso
@@ -463,6 +466,10 @@ class JobRunner:
                 await self.comfy.free()
             except httpx.HTTPError:
                 pass
+        multi = p.texture_mode == "multiview"
+        if multi:      # 缺模型 / 缺节点要在出模之前就报，别等跑了两分钟才失败
+            await self._preflight(job_id, asset, self._multiview_workflow(p, job_id, 1024, 1024, {
+                "depth": "x.png", "lineart": "x.png"}, None if p.texture_style == "none" else "x.png")[0])
 
         mg_task = None
 
@@ -498,7 +505,7 @@ class JobRunner:
                 "params": {"target_tris": p.target_tris, "target_height_m": p.target_height_m,
                            "lods": ",".join(str(r) for r in p.lods), "collision": p.collision,
                            "max_hulls": p.max_hulls, "texture_size": p.texture_size,
-                           "bake_samples": p.bake_samples}})
+                           "bake_samples": p.bake_samples, "views": multi}})
             res = await meshlib.poll(self.blender.status, bl_task, st.mesh_timeout_s, st.poll_s * 2,
                                      check_cancel)
             report = res.get("report") or {}
@@ -512,10 +519,16 @@ class JobRunner:
 
         bdir = work / "blender"
         bake = report.get("bake", {})
+        files_in = bake.get("files", {})
+        base_png = (bdir / files_in["basecolor"]).read_bytes()
+        sheet = None
+        if multi:
+            base_png, sheet, mv_info = await self._multiview_basecolor(job_id, asset, p, bdir / "mv_views.npz",
+                                                                       (work / "input.png").read_bytes())
+            bake = {**bake, "basecolor_source": "multiview", "multiview": mv_info}
         with self.store.timed(job_id, "texture_pack", asset) as t:
             size = p.texture_size
-            files_in = bake.get("files", {})
-            d = await asyncio.to_thread(meshlib.basecolor, (bdir / files_in["basecolor"]).read_bytes(), size)
+            d = await asyncio.to_thread(meshlib.basecolor, base_png, size)
             n = await asyncio.to_thread(meshlib.normal_gl_to_dx, (bdir / files_in["normal"]).read_bytes())
             orm = await asyncio.to_thread(meshlib.pack_orm, (bdir / files_in["ao"]).read_bytes(), size,
                                           p.roughness, p.metallic)
@@ -542,6 +555,9 @@ class JobRunner:
         files.update({f"{tex}_D.png": d, f"{tex}_N.png": n, f"{tex}_ORM.png": orm,
                       "concept_input.png": (work / "input.png").read_bytes(),
                       "mesh_report.json": (bdir / "report.json").read_bytes()})
+        if sheet:
+            outputs.append({"role": "multiview_sheet", "file": "multiview_sheet.png", "name": "", "usage": "debug"})
+            files["multiview_sheet.png"] = sheet
         workflow = f"image_to_3d:{ms.get('backend')}+blender"
         source = job["params"].get("source_job") or "upload"
         meta = {
@@ -555,10 +571,54 @@ class JobRunner:
             "ArtFlow.BaseColorSource": str(bake.get("basecolor_source")),
             "ArtFlow.PeakVramMB": str(ms.get("peak_reserved_mb")),
         }
+        if multi:
+            meta.update({"ArtFlow.TexturePrompt": mv_info["prompt"], "ArtFlow.TextureStyle": mv_info["style"],
+                         "ArtFlow.TextureModel": st.image_ckpt,
+                         "ArtFlow.TexturePaintedRatio": str(mv_info["painted_ratio"])})
         extra = {"mesh": {"normal_convention": "directx", "lods": report.get("lods", []),
                           "final": report.get("final", {}), "warnings": report.get("warnings", []),
                           "meshgen_stats": ms, "bake": {k: v for k, v in bake.items() if k != "files"}}}
         return self._write_exchange(job, workflow, files, outputs, meta, extra), workflow
+
+    def _multiview_workflow(self, p: MeshParams, job_id: str, width: int, height: int,
+                            images: dict[str, str], style: str | None) -> tuple[dict[str, Any], ConceptParams]:
+        """多角度贴图复用概念图工作流（depth + lineart ControlNet，可选 IPAdapter），只换控制图和提示词。"""
+        workflow, _ = resolve_workflow(self.settings, "concept")
+        cp = ConceptParams(prompt=multiview.build_prompt(p.prompt, p.asset, p.texture_prompt),
+                           negative=multiview.NEGATIVE, asset=p.asset, seed=p.seed, width=width, height=height,
+                           style_weight=p.texture_style_weight, depth_strength=0.8, lineart_strength=0.6)
+        return build_concept(load_template(self.settings, workflow), self.settings, cp, p.seed, images, style,
+                             job_id), cp
+
+    async def _multiview_basecolor(self, job_id: str, asset: str, p: MeshParams, npz: Path,
+                                   concept: bytes) -> tuple[bytes, bytes, dict[str, Any]]:
+        """返回 (BaseColor PNG, 四视角拼图 PNG, 信息)。"""
+        # 出模刚用完显卡，先让 meshgen 卸载，SDXL 才放得下
+        try:
+            await self.meshgen.free()
+        except httpx.HTTPError as exc:
+            log.warning("meshgen /v1/free 失败: %s", exc)
+        with self.store.timed(job_id, "texture_views", asset) as t:
+            views = await asyncio.to_thread(multiview.load, npz)
+            depth, line, (w, h) = await asyncio.to_thread(multiview.control_images, views)
+            sub = f"artflow/{job_id}"
+            up = {"depth": await self.comfy.upload_image(depth, "mv_depth.png", sub),
+                  "lineart": await self.comfy.upload_image(line, "mv_line.png", sub)}
+            style_bytes = None
+            if p.texture_style == "concept":
+                style_bytes = await asyncio.to_thread(multiview.on_grey, concept)
+            elif p.texture_style != "none":
+                style_bytes = refs.resolve(self.settings.refs_dir, p.texture_style)[1]
+            style = await self.comfy.upload_image(style_bytes, "mv_style.png", sub) if style_bytes else None
+            t.note = f"{w}x{h} grid={'x'.join(str(int(x)) for x in views['grid'])} style={p.texture_style}"
+        wf, cp = self._multiview_workflow(p, job_id, w, h, up, style)
+        note = f"multiview {w}x{h} seed={p.seed} style={p.texture_style}@{p.texture_style_weight if style else 0}"
+        sheet = (await self._generate(job_id, asset, wf, note))[0]
+        with self.store.timed(job_id, "texture_project", asset) as t:
+            png, stats = await asyncio.to_thread(multiview.project, views, sheet, p.texture_size)
+            t.note = f"painted={stats['painted_ratio']:.1%} view_share={stats['view_share']}"
+        self._check_cancel(job_id)
+        return png, sheet, {**stats, "prompt": cp.prompt, "style": p.texture_style}
 
     # ------------------------------------------------------------ 特效序列帧
     async def _run_vfx(self, job: dict) -> tuple[list[dict], str]:

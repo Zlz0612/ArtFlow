@@ -286,9 +286,15 @@ def spec_mesh() -> N:
              pair("碰撞", combo("CollisionCombo"), "LOD 比例", edit("LodsText", value="0.5,0.25",
                                                                   tip="LOD1.. 面数比例，逗号分隔，递减")),
              pair("贴图尺寸", combo("TexSizeCombo"), "Seed", edit("SeedText", "留空 = 随机"))),
+        card("贴图",
+             pair("贴图方式", combo("TexModeCombo", tip="多角度：从模型截四个视角重画，前后左右都有细节；"
+                                                       "正面单图：只投概念图，快，但侧面和背面是纯色"),
+                  "风格来源", combo("TexStyleCombo", tip="只影响多角度贴图。跟随概念图 = 保持原来的配色")),
+             field("画风补充", edit("TexPromptText", "可留空，例：anime cel shaded, bold ink outlines",
+                                    tip="英文，只影响多角度贴图"))),
         actions(btn("BtnGenerate", "生成并导入", "primary"),
                 btn("BtnCancel", "取消"), btn("BtnOpenFolder", "定位结果"), btn("BtnOpenReport", "检查报告")),
-        status_bar("就绪：填好概念图来源后点「生成并导入」，全程约 2–4 分钟。"),
+        status_bar("就绪：填好概念图来源后点「生成并导入」，多角度贴图比正面单图多花一两分钟。"),
         preview_card(),
         history_card(),
     )

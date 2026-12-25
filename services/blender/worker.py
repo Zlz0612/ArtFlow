@@ -32,7 +32,7 @@ PORT = int(os.environ.get("BLENDER_WORKER_PORT", "8191"))
 # 允许透传给 process_mesh.py 的参数（白名单，防止拼出任意命令行）
 PARAMS = {"target_tris": int, "target_height_m": float, "lods": str, "collision": str,
           "max_hulls": int, "texture_size": int, "bake_samples": int, "uv_margin": float,
-          "min_part_ratio": float, "save_blend": bool}
+          "min_part_ratio": float, "save_blend": bool, "views": bool}
 
 TASKS: dict[str, dict] = {}
 Q: "queue.Queue[str]" = queue.Queue()

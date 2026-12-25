@@ -551,6 +551,76 @@ def step_bake(high, low, out_dir: Path, size: int, samples: int, concept: str | 
     return info
 
 
+# ---------------------------------------------------------------- 多角度贴图用的四视角数据
+VIEW_PITCH_DEG = 25.0          # 带俯角：四个水平视角就能同时看到顶面
+
+
+def step_views(high, low, out_dir: Path) -> dict:
+    """从高模截前 / 右 / 后 / 左四个正交视角的深度和法线，连同低模的 UV 三角形存成 mv_views.npz。
+
+    只产数据，不画图：拼控制图和投影在 orchestrator 的 multiview.py（那里有 Pillow，也方便单元测试）。
+    用 BVH 射线而不是渲染器：无头容器没有 GPU / OpenGL，一百万条射线约 10 秒。
+    """
+    from mathutils.bvhtree import BVHTree
+
+    t0 = time.perf_counter()
+    me = high.data
+    co = np.empty(len(me.vertices) * 3, np.float32)
+    me.vertices.foreach_get("co", co)
+    co = co.reshape(-1, 3)
+    center = (co.min(0) + co.max(0)) / 2
+    q = co - center
+    pitch = math.radians(VIEW_PITCH_DEG)
+    dirs, hx, hy, hz = [], 0.0, 0.0, 0.0
+    for yaw in (0, 90, 180, 270):          # 0 = 从 -Y 看过去（Blender 的正面），逆时针
+        t = math.radians(yaw)
+        d = np.array([math.sin(t) * math.cos(pitch), -math.cos(t) * math.cos(pitch), math.sin(pitch)])
+        r = np.array([math.cos(t), math.sin(t), 0.0])
+        u = np.cross(d, r)
+        hx, hy, hz = max(hx, np.abs(q @ r).max()), max(hy, np.abs(q @ u).max()), max(hz, np.abs(q @ d).max())
+        dirs.append((d, r, u))
+    # 布局按物体的高宽比选，让物体尽量占满格子；总像素都在 SDXL 的训练分辨率附近
+    ratio = hy / max(hx, 1e-6)
+    grid, cw, ch = ((1, 4), 304, 832) if ratio > 1.6 else ((2, 2), 608, 416) if ratio < 0.7 else ((2, 2), 512, 512)
+    ppm = min(cw / (2 * hx), ch / (2 * hy)) / 1.08
+    offset = float(hz) * 2 + 0.1
+    bvh = BVHTree.FromPolygons([tuple(v) for v in co], [tuple(p.vertices) for p in me.polygons])
+    depth = np.full((4, ch, cw), np.inf, np.float32)
+    normal = np.zeros((4, ch, cw, 3), np.float32)
+    xs, ys = (np.arange(cw) + 0.5 - cw / 2) / ppm, (ch / 2 - np.arange(ch) - 0.5) / ppm
+    for k, (d, r, u) in enumerate(dirs):
+        ray = Vector((-d).tolist())
+        for j, y in enumerate(ys):
+            row = center + u * y + d * offset
+            for i, x in enumerate(xs):
+                hit = bvh.ray_cast(Vector((row + r * x).tolist()), ray)
+                if hit[0] is not None:
+                    depth[k, j, i] = hit[3]
+                    normal[k, j, i] = hit[1]
+
+    lm = low.data
+    lm.calc_loop_triangles()
+    lco = np.empty(len(lm.vertices) * 3, np.float32)
+    lm.vertices.foreach_get("co", lco)
+    lco = lco.reshape(-1, 3)
+    n = len(lm.loop_triangles)
+    vi, li = np.empty(n * 3, np.int32), np.empty(n * 3, np.int32)
+    lm.loop_triangles.foreach_get("vertices", vi)
+    lm.loop_triangles.foreach_get("loops", li)
+    uv = np.empty(len(lm.loops) * 2, np.float32)
+    lm.uv_layers.active.data.foreach_get("uv", uv)
+    nrm = np.array([c.vector for c in lm.corner_normals], np.float32)
+    np.savez_compressed(out_dir / "mv_views.npz", depth=depth, normal=normal,
+                        d=np.array([x[0] for x in dirs]), r=np.array([x[1] for x in dirs]),
+                        u=np.array([x[2] for x in dirs]), center=center, ppm=ppm, ray_offset=offset, grid=grid,
+                        pos=lco[vi].reshape(-1, 3, 3), nrm=nrm[li].reshape(-1, 3, 3),
+                        uv=uv.reshape(-1, 2)[li].reshape(-1, 3, 2))
+    info = {"file": "mv_views.npz", "grid": list(grid), "cell": [cw, ch], "pitch_deg": VIEW_PITCH_DEG,
+            "hit_ratio": round(float(np.isfinite(depth).mean()), 3)}
+    record("views", t0, None, **info)
+    return info
+
+
 # ---------------------------------------------------------------- 碰撞
 def _hull_object(name: str, verts: np.ndarray):
     bm = bmesh.new()
@@ -676,6 +746,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     ap.add_argument("--min-proj-iou", type=float, default=0.5,
                     help="概念图投影 IoU 低于它时不投影，BaseColor 只用平均色")
     ap.add_argument("--min-part-ratio", type=float, default=0.002)
+    ap.add_argument("--views", action="store_true", help="导出四视角数据（多角度贴图用）")
     ap.add_argument("--save-blend", action="store_true")
     return ap.parse_args(argv)
 
@@ -695,6 +766,8 @@ def main() -> int:
         step_uv(low, a.uv_margin)
         REPORT["bake"] = step_bake(high, low, out, a.texture_size, a.bake_samples, a.concept,
                                     a.min_proj_iou)
+        if a.views:
+            REPORT["views"] = step_views(high, low, out)
         ucx = step_collision(low, a.name, a.collision, a.max_hulls)
         # 烘焙用的临时材质换成一个干净的槽，LOD 也从它复制 —— 否则 LOD 文件会多带一个材质槽（P1 MESH-016）
         low.name = low.data.name = a.name

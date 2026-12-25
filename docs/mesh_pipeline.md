@@ -40,7 +40,7 @@ slate tick 轮询 ←── GET /jobs/{id}
 | 决定 | 备选方案 | 为什么 |
 |---|---|---|
 | **Hunyuan3D-2mini-turbo，只用形体模型** | Hunyuan3D-2.1 + Paint；TRELLIS；云 API | 8 GB 卡只放得下 mini 的形体模型（加上自写 offload，峰值 2.45 GB）。Paint 要 16 GB 以上。作者决定全部本地，不接云 API。大显存机器换模型只需改档位配置，或用远程 meshgen |
-| **贴图：概念图正面投影（只投朝向且可见的面）→ 烘焙到低模** | Hunyuan Paint 多视角贴图；ComfyUI 再画一遍 | 零显存、确定性强，正面效果好；背面和侧面只有平均色，见第 5 节。接口留好了，以后换 Paint 只替换 `bake` 里 BaseColor 的来源（`basecolor_source` 字段已经区分了 mesh_texture / concept_projection / flat_grey） |
+| **贴图：概念图正面投影（只投朝向且可见的面）→ 烘焙到低模** | Hunyuan Paint 多视角贴图；ComfyUI 再画一遍 | **2026-12-25 起面板默认改用多角度贴图**（见 [multiview_texture.md](multiview_texture.md)），正面投影保留为「快」的选项和接口默认值。零显存、确定性强，正面效果好；背面和侧面只有平均色，见第 5 节。接口留好了，以后换 Paint 只替换 `bake` 里 BaseColor 的来源（`basecolor_source` 字段已经区分了 mesh_texture / concept_projection / flat_grey） |
 | Blender **无头容器 + 标准库 HTTP worker** | 在 orchestrator 镜像里装 Blender；用 bpy 模块（pip） | Blender 官方 tarball 版本固定（4.2.9 LTS），和 orchestrator 依赖互不干扰。worker 只用标准库，不需要 FastAPI，镜像 1.7 GB |
 | **减面用 Collapse（Decimate 修改器）**，减到目标面数 | Quadric 外部库；QuadriFlow 重拓扑 | Blender 自带、稳定、速度快（20 万 → 5000 面约 3 s）。QuadriFlow 出四边面更好看，但在生成模型的非流形网格上经常失败 |
 | UV：**Smart UV Project + Pack Islands** | xatlas；保留生成模型的 UV | 生成的网格没有 UV；Smart UV 自带，2500–5000 面只要 0.05 s。代价是岛多、利用率低（实测覆盖率 26–38%），见第 5 节 |
@@ -81,6 +81,8 @@ slate tick 轮询 ←── GET /jobs/{id}
 | `collision` | convex | box / convex / decomp / none |
 | `max_hulls` | 8 | decomp 的最大凸包数 |
 | `texture_size` | 1024 | 烘焙尺寸（2 的幂） |
+| `texture_mode` | single | `single` 正面单图 / `multiview` 多角度（面板默认 multiview），见 [multiview_texture.md](multiview_texture.md) |
+| `texture_style` / `texture_prompt` / `texture_style_weight` | concept / 空 / 0.5 | 只影响多角度贴图：风格参考、画风补充、参考权重 |
 | `bake_samples` | 16 | Cycles 采样 |
 | `roughness` / `metallic` | 0.6 / 0 | ORM 的 G / B 常量 |
 | `seed` / `steps` / `octree_resolution` / `bg_mode` | — | 透传给 meshgen |
@@ -209,7 +211,7 @@ docker exec artflow-orchestrator-1 python -m app.p3_acceptance
   - 目视：背面镜像、侧面条纹、遮挡串色都消失了；正面细节保留。代价是背面和侧面变成单色，看起来「素」。
   - **A 只部分奏效**：SDXL 不总听视角提示词，弹药箱的概念图仍然是三分之四视角；IoU 有升有降（WeaponRack 新概念图里的剑向两侧张开，模型没完全复现）。B 是主要改进。
   - TreasureChest 新模型最长边 ≤ 60 cm，被 P1 归为 prop_small，5000 面超了 3000 面预算（MESH-001 报错）。这是基准参数的问题，不是投影的问题：m02 的 `target_tris` 应按小件给 3000。
-- **剩余问题**：背面和侧面只有平均色，需要美术上色或多视角贴图（第 6 节）才能根治。
+- **剩余问题**：正面投影下，背面和侧面只有平均色。2026-12-25 用[多角度贴图](multiview_texture.md)解决：控制图从模型本身截，四面都有颜色。
 
 ### 其他已知限制
 
@@ -236,7 +238,7 @@ docker exec artflow-orchestrator-1 python -m app.p3_acceptance
 
 ## 6. 在团队里推广的下一步
 
-1. **多视角贴图**：显存够的机器接 Hunyuan3D-Paint 或「ComfyUI 多视角 + 投影」，替换 `bake` 里 BaseColor 的来源。其余步骤（UV、碰撞、LOD、导入、检查）都不用动。
+1. **多视角贴图**：「ComfyUI 多视角 + 投影」已完成（[multiview_texture.md](multiview_texture.md)）；显存够的机器还可以接 Hunyuan3D-Paint 对比，替换 `bake` 里 BaseColor 的来源。其余步骤（UV、碰撞、LOD、导入、检查）都不用动。
 2. **更好的 UV**：换成 xatlas 或 Blender 4.x 的 UV packer 优化参数，目标是覆盖率 > 60%，并按 texel density 统一尺寸。P1 已经有 UV 规则，可以直接作为验收标准。
 3. **参数预设**：按道具类别（小道具 / 家具 / 建筑件）预设高度、面数、碰撞类型、LOD 比例，由 TA 维护，美术只选类别。
 4. **共享 GPU**：组里一台大显存服务器跑 meshgen（全尺寸模型、常驻），美术机只装 UE 插件。现在已经能通过 `MESHGEN_URL` + token 做到。

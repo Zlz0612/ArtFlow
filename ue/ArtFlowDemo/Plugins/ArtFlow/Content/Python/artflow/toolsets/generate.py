@@ -105,7 +105,8 @@ class ArtFlowGenerateTools(unreal.ToolsetDefinition):
     @staticmethod
     def request_mesh_from_image(source: unreal.Texture2D | None = None, source_job_id: str | None = None,
                                 asset_name: str | None = None, target_height_m: float = 1.0,
-                                target_tris: int = 5000) -> ArtFlowRunInfo:
+                                target_tris: int = 5000, multiview_texture: bool = True,
+                                texture_style: str = "concept", texture_prompt: str | None = None) -> ArtFlowRunInfo:
         """图生 3D：概念图 → Hunyuan3D 出模 → Blender 减面、展 UV、UCX 碰撞、LOD → 导入为 SM_ 并建 MI，导入后自动规范检查。
 
         Args:
@@ -114,6 +115,10 @@ class ArtFlowGenerateTools(unreal.ToolsetDefinition):
             asset_name: 资产基名；空=从贴图名推断。
             target_height_m: 模型最终高度，米。
             target_tris: LOD0 目标三角面数。
+            multiview_texture: True=从模型截四个视角重画贴图，前后左右都有细节（多花一两分钟）；
+                False=只把概念图投到正面，快，但侧面和背面是纯色。
+            texture_style: 多角度贴图的风格参考。concept=跟随概念图，none=不用，或 refs 目录里的文件名。
+            texture_prompt: 多角度贴图的画风补充，英文，例如 "anime cel shaded, bold ink outlines"；可空。
         """
         from .. import generate
         if source is not None:
@@ -134,7 +139,9 @@ class ArtFlowGenerateTools(unreal.ToolsetDefinition):
         if target_height_m <= 0 or target_tris < 100:
             raise ValueError("target_height_m > 0 且 target_tris ≥ 100")
         _service_or_raise()
-        run = generate.start_mesh(asset=name or None, target_height_m=target_height_m, target_tris=target_tris, **kw)
+        run = generate.start_mesh(asset=name or None, target_height_m=target_height_m, target_tris=target_tris,
+                                  texture_mode="multiview" if multiview_texture else "single",
+                                  texture_style=texture_style or "concept", texture_prompt=texture_prompt or "", **kw)
         return run_info(_register(run), run)
 
     @toolset_registry.tool_call

@@ -416,6 +416,9 @@ def create_app(settings: Settings | None = None, comfy: ComfyClient | None = Non
                 p.prompt = src["params"].get("prompt", "")
         else:
             raise HTTPException(422, "需要上传 image，或在 params 里给 source_job")
+        if p.texture_mode == "multiview" and p.texture_style not in ("concept", "none", refs.PLACEHOLDER) \
+                and p.texture_style not in refs.list_refs(settings.refs_dir):
+            raise HTTPException(422, f"风格参考图 {p.texture_style} 不存在，可用：{refs.list_refs(settings.refs_dir)}")
         return job_view(runner.submit("mesh", p.model_dump(), {"concept": data}))
 
     @app.post("/vfx", status_code=202)

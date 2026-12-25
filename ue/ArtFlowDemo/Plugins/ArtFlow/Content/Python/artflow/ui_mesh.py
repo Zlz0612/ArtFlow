@@ -9,6 +9,9 @@ EUW 由 Unreal MCP（UMGToolSet）创建，只放按名字约定的控件，逻�
     CollisionCombo (ComboBoxString)   box / convex / decomp / none
     LodsText (EditableTextBox)        LOD1.. 的面数比例，逗号分隔，递减
     TexSizeCombo (ComboBoxString)     烘焙贴图尺寸
+    TexModeCombo (ComboBoxString)     贴图方式：多角度 / 正面单图
+    TexStyleCombo (ComboBoxString)    多角度贴图的风格来源：跟随概念图 / refs 里的图 / 不用
+    TexPromptText (EditableTextBox)   多角度贴图的画风补充，可空
     BtnGenerate / BtnCancel / BtnOpenFolder / BtnOpenReport
     StatusText (TextBlock)  PreviewImage (Image)  HistoryList (ScrollBox)
 """
@@ -19,13 +22,15 @@ import os
 
 import unreal
 
-from . import generate
+from . import client, generate
 from .ui import _has_prop, find_child, spawn_panel
 from .ui_events import bind_event, release_events
 
 PANEL_ASSET = "/ArtFlow/UI/EUW_ArtFlow_Mesh"
 COLLISIONS = ("convex", "box", "decomp", "none")
 TEX_SIZES = ("1024", "512", "2048")
+TEX_MODES = {"多角度（推荐）": "multiview", "正面单图（快）": "single"}
+STYLE_CONCEPT, STYLE_NONE = "跟随概念图", "不用风格参考"
 
 _STATE: dict = {"widget": None, "run": None, "last_assets": [], "last_report": None, "history": []}
 _STATE_TEXT = {
@@ -47,12 +52,14 @@ def open_panel():
     for name, fn in (("BtnGenerate", on_generate), ("BtnCancel", on_cancel), ("BtnUseSelection", on_use_selection),
                      ("BtnOpenFolder", on_open_folder), ("BtnOpenReport", on_open_report)):
         bind_event("mesh", _w(name).on_clicked, fn)
-    for combo, opts in (("CollisionCombo", COLLISIONS), ("TexSizeCombo", TEX_SIZES)):
+    for combo, opts in (("CollisionCombo", COLLISIONS), ("TexSizeCombo", TEX_SIZES),
+                        ("TexModeCombo", tuple(TEX_MODES)), ("TexStyleCombo", (STYLE_CONCEPT, STYLE_NONE))):
         c = _w(combo)
         c.clear_options()
         for o in opts:
             c.add_option(o)
         c.set_selected_option(opts[0])
+    _load_refs()
     from . import ui_style
 
     ui_style.style_tree(ui_style.root_of(_w("HistoryList")))
@@ -60,6 +67,18 @@ def open_panel():
     if _STATE["last_assets"]:   # 重新打开面板时恢复上次的预览
         _show_preview(_STATE["last_assets"])
     return widget
+
+
+def _load_refs() -> None:
+    """把 refs 目录里的风格图补进下拉框。异步返回，不动已经选中的项。"""
+    combo = _w("TexStyleCombo")
+
+    def _done(r: dict) -> None:
+        for name in (r["value"].get("refs", []) if r["ok"] else []):
+            if combo.find_option_index(name) < 0:
+                combo.add_option(name)
+
+    client.run_async(lambda: client.get_json("/refs", timeout=3.0), _done, name="ArtFlowMeshRefs")
 
 
 def _set_status(text: str, tone: str = "warn") -> None:
@@ -108,6 +127,11 @@ def _params() -> dict | None:
         params["seed"] = int(seed)
     params["collision"] = str(_w("CollisionCombo").get_selected_option() or "convex")
     params["texture_size"] = int(str(_w("TexSizeCombo").get_selected_option() or "1024"))
+    params["texture_mode"] = TEX_MODES.get(str(_w("TexModeCombo").get_selected_option()), "multiview")
+    if params["texture_mode"] == "multiview":
+        style = str(_w("TexStyleCombo").get_selected_option() or STYLE_CONCEPT)
+        params["texture_style"] = {STYLE_CONCEPT: "concept", STYLE_NONE: "none"}.get(style, style)
+        params["texture_prompt"] = _text("TexPromptText")
     return params
 
 

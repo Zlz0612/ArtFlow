@@ -102,6 +102,13 @@ class MeshParams(BaseModel):
     # ORM 的 G / B 通道常量（形体模型不出粗糙度 / 金属度）
     roughness: float = Field(0.6, ge=0.0, le=1.0)
     metallic: float = Field(0.0, ge=0.0, le=1.0)
+    # BaseColor 来源：single = 概念图正面投影（快，侧面和背面是纯色）；
+    # multiview = 从模型截四个视角，用 ComfyUI 重画后投回去（多一次 SDXL 采样，见 multiview.py）
+    texture_mode: str = Field("single", pattern="^(single|multiview)$")
+    texture_prompt: str = Field("", max_length=500)   # 只给多角度贴图用的画风 / 材质补充
+    # 多角度贴图的风格参考："concept" = 用这次的概念图，保持原来的配色；"none" = 不用；其他 = refs 目录里的文件
+    texture_style: str = "concept"
+    texture_style_weight: float = Field(0.5, ge=0.0, le=2.0)
 
     @field_validator("asset")
     @classmethod
