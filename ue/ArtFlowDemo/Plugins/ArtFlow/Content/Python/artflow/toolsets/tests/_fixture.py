@@ -7,6 +7,8 @@ import itertools
 import unreal
 
 from ...materials import masters
+from ...validation import testdata
+from ...validation.config import load_config
 
 ROOT = "/Game/ArtFlow/Tests/Agent"
 ACTOR_PREFIX = "AgentTest_"
@@ -49,7 +51,8 @@ def build() -> dict:
         unreal.MaterialEditingLibrary.set_material_instance_parent(mi, mat)
         mis.append(mi)
     mesh = _dup("/Engine/BasicShapes/Cube", f"{ROOT}/SM_AgentCube")
-    tex2d = _dup("/Game/ArtFlow/Tests/Validation/Compliant/T_Good_D", f"{ROOT}/T_AgentTex_D")
+    # 自己导一张合规贴图，不借用 P1 的测试资产：新检出的工程里还没有它们
+    tex2d = testdata.make_texture(ROOT, "T_AgentTex_D", "diffuse", (1024, 1024), cfg=load_config())
     return {"material": mat, "mis": mis, "mesh": mesh, "texture": tex2d}
 
 

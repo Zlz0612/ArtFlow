@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import sys
 import time
@@ -35,7 +36,33 @@ def load_remote_execution():
     sys.path.insert(0, str(mod_dir))
     import remote_execution  # noqa: E402
 
+    remote_execution._RemoteExecutionCommandConnection._receive_message = _receive_message(remote_execution)
     return remote_execution
+
+
+def _receive_message(re_mod):
+    """替换引擎自带的收包函数（5.8 / 5.9 相同）：它靠「这次读到的不足 8192 字节」判断收完，
+    回复长度刚好是 8192 的整数倍时会一直等下去；一个包分几次到达时又会提前结束。这里收到完整的 JSON 才算完。"""
+    def receive(self, expected_type):
+        data = b""
+        while True:
+            part = self._command_channel_socket.recv(65536)
+            if not part:
+                raise RuntimeError("编辑器在返回结果之前断开了连接")
+            data += part
+            if not data.rstrip().endswith(b"}"):
+                continue
+            try:
+                json.loads(data.decode("utf-8"))
+                break
+            except ValueError:   # 还没收全（含 UTF-8 字符被截断）
+                continue
+        message = re_mod._RemoteExecutionMessage(None, None)
+        if message.from_json_bytes(data) and message.passes_receive_filter(self._node_id) \
+                and message.type_ == expected_type:
+            return message
+        raise RuntimeError("编辑器返回的不是有效的执行结果")
+    return receive
 
 
 DEFAULT_PROJECT = "ArtFlowDemo"
