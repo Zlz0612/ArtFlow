@@ -244,6 +244,15 @@ class GenerateToolsTest(ArtFlowToolTestCase):
         with self.assertToolRaises("不能为空"):
             G.request_seamless_texture("moss", "", -1)
 
+    def test_request_model_texture_raises_without_input(self):
+        with self.assertToolRaises("至少给一个"):
+            G.request_model_texture()
+
+    def test_request_model_texture_raises_without_selection(self):
+        unreal.get_editor_subsystem(unreal.EditorActorSubsystem).select_nothing()
+        with self.assertToolRaises("先在关卡里选中"):
+            G.request_model_texture("old chest")
+
     def test_request_mesh_from_image_raises_without_source(self):
         with self.assertToolRaises("至少给一个"):
             G.request_mesh_from_image(None, None, None, 1.0, 5000)

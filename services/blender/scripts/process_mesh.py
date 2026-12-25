@@ -161,8 +161,13 @@ def mesh_from_pydata(name: str, verts, faces):
 def step_import(path: str):
     t0 = time.perf_counter()
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    bpy.ops.import_scene.gltf(filepath=path)
-    meshes = [o for o in bpy.context.scene.objects if o.type == "MESH"]
+    if path.lower().endswith(".fbx"):
+        bpy.ops.import_scene.fbx(filepath=path)
+    else:
+        bpy.ops.import_scene.gltf(filepath=path)
+    # UE 导出的 FBX 可能带碰撞体，不能当成模型表面
+    meshes = [o for o in bpy.context.scene.objects
+              if o.type == "MESH" and not o.name.startswith(("UCX_", "UBX_", "USP_", "UCP_", "MCDCX_"))]
     if not meshes:
         raise RuntimeError(f"{path} 里没有网格")
     select_only(*meshes)
@@ -555,6 +560,41 @@ def step_bake(high, low, out_dir: Path, size: int, samples: int, concept: str | 
 VIEW_PITCH_DEG = 25.0          # 带俯角：四个水平视角就能同时看到顶面
 
 
+def step_check_uv(obj) -> None:
+    """只画贴图模式：模型原样使用，UV 不合格就直接报错，不替用户改模型。"""
+    t0 = time.perf_counter()
+    if not obj.data.uv_layers:
+        raise RuntimeError("这个模型没有 UV，先展 UV 再画贴图")
+    obj.data.uv_layers.active_index = 0          # UV1 通常是光照贴图，材质用的是 UV0
+    s = uv_stats(obj)
+    record("check_uv", t0, obj, **s)
+    if s["uv_out_of_bounds"] > 0.01:
+        raise RuntimeError(f"UV 超出 0–1 范围（{s['uv_out_of_bounds']:.0%} 的面），这是平铺用的 UV，不能画专属贴图；先重新展 UV")
+    if s["uv_overlap"] > 0.05:
+        raise RuntimeError(f"UV 有 {s['uv_overlap']:.0%} 重叠，几个面会共用同一块贴图；先重新展 UV（引擎自带的方块、圆柱都属于这种）")
+
+
+def _smooth_normals(me, poly: np.ndarray, loc: np.ndarray, fallback: np.ndarray) -> np.ndarray:
+    """命中点的平滑法线（三个角的法线按重心坐标插值）。低模直接用面法线，弧面会在线稿里出现一条条棱。"""
+    if any(p.loop_total != 3 for p in me.polygons):
+        return fallback
+    co = np.array([v.co for v in me.vertices], np.float32)
+    vi = np.array([l.vertex_index for l in me.loops], np.int32).reshape(-1, 3)[poly]
+    cn = np.array([c.vector for c in me.corner_normals], np.float32).reshape(-1, 3, 3)[poly]
+    a, b, c = co[vi[:, 0]], co[vi[:, 1]], co[vi[:, 2]]
+    e1, e2, q = b - a, c - a, loc - a
+    d11, d12, d22 = (e1 * e1).sum(1), (e1 * e2).sum(1), (e2 * e2).sum(1)
+    q1, q2 = (q * e1).sum(1), (q * e2).sum(1)
+    den = d11 * d22 - d12 * d12
+    ok = np.abs(den) > 1e-20
+    den = np.where(ok, den, 1)
+    w1, w2 = (d22 * q1 - d12 * q2) / den, (d11 * q2 - d12 * q1) / den
+    n = cn[:, 0] * (1 - w1 - w2)[:, None] + cn[:, 1] * w1[:, None] + cn[:, 2] * w2[:, None]
+    ln = np.linalg.norm(n, axis=1)
+    ok &= ln > 1e-6
+    return np.where(ok[:, None], n / np.maximum(ln, 1e-6)[:, None], fallback).astype(np.float32)
+
+
 def step_views(high, low, out_dir: Path) -> dict:
     """从高模截前 / 右 / 后 / 左四个正交视角的深度和法线，连同低模的 UV 三角形存成 mv_views.npz。
 
@@ -587,6 +627,8 @@ def step_views(high, low, out_dir: Path) -> dict:
     bvh = BVHTree.FromPolygons([tuple(v) for v in co], [tuple(p.vertices) for p in me.polygons])
     depth = np.full((4, ch, cw), np.inf, np.float32)
     normal = np.zeros((4, ch, cw, 3), np.float32)
+    poly = np.full((4, ch, cw), -1, np.int32)
+    loc = np.zeros((4, ch, cw, 3), np.float32)
     xs, ys = (np.arange(cw) + 0.5 - cw / 2) / ppm, (ch / 2 - np.arange(ch) - 0.5) / ppm
     for k, (d, r, u) in enumerate(dirs):
         ray = Vector((-d).tolist())
@@ -597,6 +639,11 @@ def step_views(high, low, out_dir: Path) -> dict:
                 if hit[0] is not None:
                     depth[k, j, i] = hit[3]
                     normal[k, j, i] = hit[1]
+                    poly[k, j, i] = hit[2]
+                    loc[k, j, i] = hit[0]
+    if high is low:
+        m = poly >= 0
+        normal[m] = _smooth_normals(me, poly[m], loc[m], normal[m])
 
     lm = low.data
     lm.calc_loop_triangles()
@@ -747,6 +794,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
                     help="概念图投影 IoU 低于它时不投影，BaseColor 只用平均色")
     ap.add_argument("--min-part-ratio", type=float, default=0.002)
     ap.add_argument("--views", action="store_true", help="导出四视角数据（多角度贴图用）")
+    ap.add_argument("--texture-only", action="store_true", help="不改模型，只检查 UV 并导出四视角数据")
     ap.add_argument("--save-blend", action="store_true")
     return ap.parse_args(argv)
 
@@ -760,6 +808,11 @@ def main() -> int:
     t_all = time.perf_counter()
     try:
         high = step_import(a.input)
+        if a.texture_only:
+            step_check_uv(high)
+            REPORT["views"] = step_views(high, high, out)
+            REPORT["ok"] = True
+            return finish(out, t_all)
         step_clean(high, a.min_part_ratio)
         step_scale_pivot(high, a.target_height_m)
         low = step_decimate(high, a.target_tris)
@@ -786,6 +839,10 @@ def main() -> int:
         import traceback
         traceback.print_exc()
         REPORT.update(ok=False, error=f"{type(exc).__name__}: {exc}")
+    return finish(out, t_all)
+
+
+def finish(out: Path, t_all: float) -> int:
     REPORT["total_s"] = round(time.perf_counter() - t_all, 2)
     (out / "report.json").write_text(json.dumps(REPORT, ensure_ascii=False, indent=2), "utf-8")
     log(f"完成 ok={REPORT['ok']} 用时 {REPORT['total_s']}s")

@@ -19,6 +19,7 @@ P2（异步任务）：
 - GET  /imports/pending        已完成、尚未入库的任务
 - GET  /refs                   可用风格参考图
 P3（图生 3D）：
+- POST /retexture              multipart：params(JSON，RetextureParams) + model(FBX) + image(可选) → job；给已有模型画贴图
 - POST /mesh                   multipart：params(JSON，MeshParams) + image(可选) → job
                                不传 image 时用 params.source_job 指向的 P2 概念图任务的结果
 P4（特效序列帧）：
@@ -69,7 +70,8 @@ from .config import Settings
 from .jobs import JobStore, now_iso
 from .runner import JobRunner
 from .timings import TimingStore
-from .workflows import (VFX_PRESETS, ConceptParams, ConceptTxtParams, MeshParams, TextureParams, VfxParams,
+from .workflows import (VFX_PRESETS, ConceptParams, ConceptTxtParams, MeshParams, RetextureParams,
+                        TextureParams, VfxParams,
                         resolve_workflow)
 
 log = logging.getLogger("artflow.orchestrator")
@@ -118,6 +120,8 @@ class ImportReport(BaseModel):
 
 _BATCH_ID_RE = re.compile(r"^batch_[A-Za-z0-9_]{1,40}$")
 MAX_UPLOAD_BYTES = 16 * 1024 * 1024
+MAX_MODEL_BYTES = 64 * 1024 * 1024
+FBX_MAGIC = b"Kaydara FBX Binary"
 PNG_MAGIC = bytes([0x89, 0x50, 0x4E, 0x47])
 JPG_MAGIC = bytes([0xFF, 0xD8])
 
@@ -391,6 +395,52 @@ def create_app(settings: Settings | None = None, comfy: ComfyClient | None = Non
             raise HTTPException(422, f"风格参考图 {p.style_ref} 不存在，可用：{refs.list_refs(settings.refs_dir)}")
         return job_view(runner.submit("concept_txt", p.model_dump(), review="internal" if internal else None))
 
+    def concept_bytes(p) -> bytes:
+        """source_job 引用的概念图；描述没填时顺带沿用它的描述。"""
+        src = jobs.get(p.source_job)
+        if src is None or src["status"] != "done":
+            raise HTTPException(422, f"source_job {p.source_job} 不存在或还没完成")
+        pick = next((o for o in src.get("outputs") or [] if o.get("usage") == "diffuse"), None)
+        if pick is None:
+            raise HTTPException(422, f"source_job {p.source_job} 没有可用的图片产物")
+        if not p.prompt:
+            p.prompt = src["params"].get("prompt", "")
+        return (runner.job_dir(p.source_job) / pick["file"]).read_bytes()
+
+    async def image_bytes(image: UploadFile) -> bytes:
+        data = await image.read(MAX_UPLOAD_BYTES + 1)
+        if len(data) > MAX_UPLOAD_BYTES:
+            raise HTTPException(413, "image 超过 16MB")
+        if not (data.startswith(PNG_MAGIC) or data.startswith(JPG_MAGIC)):
+            raise HTTPException(422, "image 只支持 PNG / JPG")
+        return data
+
+    def check_texture_style(style: str) -> None:
+        if style not in ("concept", "none", refs.PLACEHOLDER) and style not in refs.list_refs(settings.refs_dir):
+            raise HTTPException(422, f"风格参考图 {style} 不存在，可用：{refs.list_refs(settings.refs_dir)}")
+
+    @app.post("/retexture", status_code=202)
+    async def submit_retexture(params: str = Form(...), model: UploadFile = File(...),
+                               image: UploadFile | None = File(None)) -> dict[str, Any]:
+        try:
+            p = RetextureParams.model_validate_json(params)
+        except ValidationError as exc:
+            raise HTTPException(422, json.loads(exc.json())) from exc
+        fbx = await model.read(MAX_MODEL_BYTES + 1)
+        if len(fbx) > MAX_MODEL_BYTES:
+            raise HTTPException(413, "模型超过 64MB，先减面")
+        if not fbx.startswith(FBX_MAGIC):
+            raise HTTPException(422, "model 只支持二进制 FBX")
+        inputs = {"model.fbx": fbx}
+        if image is not None:
+            inputs["concept"] = await image_bytes(image)
+        elif p.source_job:
+            inputs["concept"] = concept_bytes(p)
+        elif p.texture_style == "concept":
+            raise HTTPException(422, "texture_style=concept 需要上传 image，或在 params 里给 source_job")
+        check_texture_style(p.texture_style)
+        return job_view(runner.submit("retexture", p.model_dump(), inputs))
+
     @app.post("/mesh", status_code=202)
     async def submit_mesh(params: str = Form(...),
                           image: UploadFile | None = File(None)) -> dict[str, Any]:
@@ -399,26 +449,13 @@ def create_app(settings: Settings | None = None, comfy: ComfyClient | None = Non
         except ValidationError as exc:
             raise HTTPException(422, json.loads(exc.json())) from exc
         if image is not None:
-            data = await image.read(MAX_UPLOAD_BYTES + 1)
-            if len(data) > MAX_UPLOAD_BYTES:
-                raise HTTPException(413, "image 超过 16MB")
-            if not (data.startswith(PNG_MAGIC) or data.startswith(JPG_MAGIC)):
-                raise HTTPException(422, "image 只支持 PNG / JPG")
+            data = await image_bytes(image)
         elif p.source_job:
-            src = jobs.get(p.source_job)
-            if src is None or src["status"] != "done":
-                raise HTTPException(422, f"source_job {p.source_job} 不存在或还没完成")
-            pick = next((o for o in src.get("outputs") or [] if o.get("usage") == "diffuse"), None)
-            if pick is None:
-                raise HTTPException(422, f"source_job {p.source_job} 没有可用的图片产物")
-            data = (runner.job_dir(p.source_job) / pick["file"]).read_bytes()
-            if not p.prompt:
-                p.prompt = src["params"].get("prompt", "")
+            data = concept_bytes(p)
         else:
             raise HTTPException(422, "需要上传 image，或在 params 里给 source_job")
-        if p.texture_mode == "multiview" and p.texture_style not in ("concept", "none", refs.PLACEHOLDER) \
-                and p.texture_style not in refs.list_refs(settings.refs_dir):
-            raise HTTPException(422, f"风格参考图 {p.texture_style} 不存在，可用：{refs.list_refs(settings.refs_dir)}")
+        if p.texture_mode == "multiview":
+            check_texture_style(p.texture_style)
         return job_view(runner.submit("mesh", p.model_dump(), {"concept": data}))
 
     @app.post("/vfx", status_code=202)

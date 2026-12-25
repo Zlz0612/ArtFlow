@@ -79,6 +79,31 @@ class TextureParams(BaseModel):
         return sanitize_asset_name(v)
 
 
+class RetextureParams(BaseModel):
+    """给已有模型画多角度贴图：模型由客户端上传（FBX），不出模、不减面、不改 UV。
+    字段名和 MeshParams 的贴图部分一致，共用 runner._multiview_basecolor。"""
+    asset: str = "Prop"
+    prompt: str = Field("", max_length=2000)
+    source_job: str | None = None               # 概念图任务；也可以直接上传 image；都没有就只按描述画
+    seed: int | None = None
+    texture_size: int = Field(2048, ge=256, le=4096)
+    texture_prompt: str = Field("", max_length=500)
+    texture_style: str = "concept"
+    texture_style_weight: float = Field(0.5, ge=0.0, le=2.0)
+
+    @field_validator("asset")
+    @classmethod
+    def _asset(cls, v: str) -> str:
+        return sanitize_asset_name(v)
+
+    @field_validator("texture_size")
+    @classmethod
+    def _pow2(cls, v: int) -> int:
+        if v & (v - 1):
+            raise ValueError("texture_size 必须是 2 的幂")
+        return v
+
+
 class MeshParams(BaseModel):
     """P3 图生 3D 参数。概念图二选一：上传图片，或 source_job 引用一个已完成的 P2 概念图任务。"""
     asset: str = "Prop"

@@ -146,6 +146,34 @@ class ArtFlowGenerateTools(unreal.ToolsetDefinition):
 
     @toolset_registry.tool_call
     @staticmethod
+    def request_model_texture(prompt: str | None = None, source_job_id: str | None = None,
+                              asset_name: str | None = None, texture_style: str | None = None,
+                              seed: int = -1) -> ArtFlowRunInfo:
+        """给关卡里当前选中的模型画一套合身的颜色贴图（四个视角重画后投影到它的 UV），建 MI 并直接贴到它身上。
+        模型资产不变，只换关卡里这个物体的材质，用户可以 Ctrl+Z 换回。需要先选中一个 StaticMeshActor；
+        模型的 UV 不能重叠或平铺，引擎自带的方块、圆柱不行。
+
+        Args:
+            prompt: 物体的英文描述，例如 "old wooden treasure chest"；给了 source_job_id 时可空。
+            source_job_id: 概念图任务的 job_id（concept_ 开头），默认跟随它的配色。
+            asset_name: 资产基名，生成 T_<名>_D 和 MI_<名>；空=用模型名。
+            texture_style: 风格参考：concept=跟随概念图，none=不用，或 refs 目录里的文件名；空=自动。
+            seed: 随机种子；-1=随机。
+        """
+        if not (prompt or "").strip() and not source_job_id:
+            raise ValueError("prompt 和 source_job_id 至少给一个")
+        from .. import generate, retexture
+        try:
+            retexture.selected_target()
+        except RuntimeError as exc:
+            raise ValueError(str(exc)) from None
+        _service_or_raise()
+        run = generate.start_retexture((prompt or "").strip(), source_job=source_job_id or None,
+                                       asset=asset_name or None, seed=_seed(seed), texture_style=texture_style or None)
+        return run_info(_register(run), run)
+
+    @toolset_registry.tool_call
+    @staticmethod
     def request_vfx_flipbook(preset: str, prompt: str | None = None, asset_name: str | None = None,
                              spawn_preview: bool = True,
                              preview_location: unreal.Vector | None = None) -> ArtFlowRunInfo:

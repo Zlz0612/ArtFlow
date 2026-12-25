@@ -141,7 +141,8 @@ def blender_views(monkeypatch):
 
     def handler(self, req):
         res = orig(self, req)
-        if req.url.path == "/v1/process" and self.requests[-1]["params"].get("views"):
+        want = self.requests[-1]["params"] if req.url.path == "/v1/process" else {}
+        if want.get("views") or want.get("texture_only"):
             np.savez(self.work / self.requests[-1]["job_dir"] / "blender" / "mv_views.npz", **cube_views())
         return res
     monkeypatch.setattr(FakeBlender, "handler", handler)
@@ -182,3 +183,43 @@ def test_rejects_unknown_style(p3):
         r = post_mesh(c, {"asset": "A", "texture_mode": "multiview", "texture_style": "nope.png"}, solid_png((9, 9, 9)))
         assert r.status_code == 422 and "nope.png" in r.text
         assert post_mesh(c, {"asset": "A", "texture_mode": "x"}, solid_png((9, 9, 9))).status_code == 422
+
+
+# ---------------------------------------------------------------- 给已有模型画贴图
+FBX = b"Kaydara FBX Binary  \x00fake"
+
+
+def post_retexture(c, params, model=FBX, image=None):
+    files = {"model": ("m.fbx", model, "application/octet-stream")}
+    if image:
+        files["image"] = ("c.png", image, "image/png")
+    return c.post("/retexture", data={"params": json.dumps(params)}, files=files)
+
+
+@pytest.mark.parametrize("params,image", [
+    ({"texture_style": "concept"}, solid_png((200, 120, 40))), ({"texture_style": "none"}, None)])
+def test_retexture_job(p3, blender_views, params, image):
+    app, settings, mg, bl = p3()
+    with TestClient(app) as c:
+        r = post_retexture(c, {"asset": "Chest", "prompt": "old chest", "texture_size": 256, **params}, image=image)
+        assert r.status_code == 202, r.text
+        job = wait_status(c, r.json()["job_id"])
+        assert job["status"] == "done", job.get("error")
+    assert job["kind"] == "retexture"
+    assert bl.requests[0]["params"] == {"texture_only": True} and bl.requests[0]["input"] == "model.fbx"
+    assert "meshgen_generate" not in [t["step"] for t in job["timings"]]          # 不重新出模
+    importable = [o["name"] for o in job["outputs"] if o["name"]]
+    assert importable == ["T_Chest_D"]                                            # 只交付颜色贴图
+    out = settings.exchange_dir / "jobs" / job["job_id"]
+    assert (out / "inputs" / "model.fbx").read_bytes() == FBX
+    assert Image.open(out / "T_Chest_D.png").size == (256, 256)
+
+
+def test_retexture_validation(p3):
+    app, *_ = p3()
+    with TestClient(app) as c:
+        assert "FBX" in post_retexture(c, {"texture_style": "none"}, model=b"glTF").text
+        assert post_retexture(c, {"texture_style": "concept"}).status_code == 422          # 没给概念图
+        assert post_retexture(c, {"source_job": "concept_x"}).status_code == 422
+        assert post_retexture(c, {"texture_style": "nope.png"}).status_code == 422
+        assert post_retexture(c, {"texture_style": "none", "texture_size": 1000}).status_code == 422

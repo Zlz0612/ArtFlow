@@ -51,7 +51,8 @@ from .comfy import ComfyClient, ComfyError
 from .config import Settings
 from .jobs import JobStore, now_iso
 from .timings import TimingStore
-from .workflows import (VFX_WORKFLOW, ConceptParams, ConceptTxtParams, MeshParams, TextureParams, VfxParams,
+from .workflows import (VFX_WORKFLOW, ConceptParams, ConceptTxtParams, MeshParams, RetextureParams,
+                        TextureParams, VfxParams,
                         build_concept, build_concept_txt, build_texture, build_vfx_frames, load_template,
                         required_models, resolve_workflow, texture_steps)
 
@@ -118,7 +119,7 @@ class JobRunner:
             in_dir = self.job_dir(job_id) / "inputs"
             in_dir.mkdir(parents=True, exist_ok=True)
             for role, data in inputs.items():
-                (in_dir / f"{role}.png").write_bytes(data)
+                (in_dir / (role if "." in role else f"{role}.png")).write_bytes(data)
         job = self.jobs.create(job_id, kind, params.get("asset", ""), params, batch_id, review)
         self.queue.put_nowait(job_id)
         return job
@@ -189,6 +190,8 @@ class JobRunner:
                 outputs, workflow = await self._run_concept_txt(job)
             elif job["kind"] == "mesh":
                 outputs, workflow = await self._run_mesh(job)
+            elif job["kind"] == "retexture":
+                outputs, workflow = await self._run_retexture(job)
             elif job["kind"] == "vfx":
                 outputs, workflow = await self._run_vfx(job)
             else:
@@ -580,7 +583,47 @@ class JobRunner:
                           "meshgen_stats": ms, "bake": {k: v for k, v in bake.items() if k != "files"}}}
         return self._write_exchange(job, workflow, files, outputs, meta, extra), workflow
 
-    def _multiview_workflow(self, p: MeshParams, job_id: str, width: int, height: int,
+    # ------------------------------------------------------------ 给已有模型画贴图
+    async def _run_retexture(self, job: dict) -> tuple[list[dict], str]:
+        job_id, asset = job["job_id"], job["asset"]
+        p = RetextureParams(**job["params"])
+        st = self.settings
+        in_dir = self.job_dir(job_id) / "inputs"
+        concept = (in_dir / "concept.png").read_bytes() if (in_dir / "concept.png").is_file() else None
+        work = Path(st.work_dir) / job_id
+        work.mkdir(parents=True, exist_ok=True)
+        (work / "model.fbx").write_bytes((in_dir / "model.fbx").read_bytes())
+        await self._preflight(job_id, asset, self._multiview_workflow(p, job_id, 1024, 1024, {
+            "depth": "x.png", "lineart": "x.png"}, None if p.texture_style == "none" else "x.png")[0])
+
+        with self.store.timed(job_id, "blender_process", asset) as t:
+            try:
+                task = await self.blender.submit({"job_dir": job_id, "input": "model.fbx", "name": f"SM_{asset}",
+                                                  "params": {"texture_only": True}})
+            except httpx.HTTPError as exc:
+                raise meshlib.ServiceError(f"连不上 blender 服务（{st.blender_url}）：{exc}") from exc
+            res = await meshlib.poll(self.blender.status, task, st.mesh_timeout_s, st.poll_s * 2,
+                                     lambda: self._check_cancel(job_id))
+            if res["status"] != "done":
+                raise meshlib.ServiceError(f"{res.get('error')}")
+            steps = (res.get("report") or {}).get("steps", [])
+            t.note = "; ".join(f"{r['step']}={r['duration_s']}s" for r in steps)
+            uv = next((r for r in steps if r["step"] == "check_uv"), {})
+
+        base, sheet, info = await self._multiview_basecolor(job_id, asset, p, work / "blender" / "mv_views.npz",
+                                                            concept)
+        tex = f"T_{asset}_D"
+        outputs = [{"role": "basecolor", "file": f"{tex}.png", "name": tex, "usage": "diffuse"},
+                   {"role": "multiview_sheet", "file": "multiview_sheet.png", "name": "", "usage": "debug"}]
+        workflow = "retexture:multiview+blender"
+        meta = {**self._base_meta(job, workflow, None), "ArtFlow.SourceJob": p.source_job or "",
+                "ArtFlow.BaseColorSource": "multiview", "ArtFlow.TexturePrompt": info["prompt"],
+                "ArtFlow.TextureStyle": info["style"], "ArtFlow.TexturePaintedRatio": str(info["painted_ratio"])}
+        extra = {"retexture": {**info, "uv": {k: v for k, v in uv.items() if k.startswith("uv_")}}}
+        return self._write_exchange(job, workflow, {f"{tex}.png": base, "multiview_sheet.png": sheet}, outputs,
+                                    meta, extra), workflow
+
+    def _multiview_workflow(self, p: MeshParams | RetextureParams, job_id: str, width: int, height: int,
                             images: dict[str, str], style: str | None) -> tuple[dict[str, Any], ConceptParams]:
         """多角度贴图复用概念图工作流（depth + lineart ControlNet，可选 IPAdapter），只换控制图和提示词。"""
         workflow, _ = resolve_workflow(self.settings, "concept")
@@ -590,8 +633,8 @@ class JobRunner:
         return build_concept(load_template(self.settings, workflow), self.settings, cp, p.seed, images, style,
                              job_id), cp
 
-    async def _multiview_basecolor(self, job_id: str, asset: str, p: MeshParams, npz: Path,
-                                   concept: bytes) -> tuple[bytes, bytes, dict[str, Any]]:
+    async def _multiview_basecolor(self, job_id: str, asset: str, p: MeshParams | RetextureParams, npz: Path,
+                                   concept: bytes | None) -> tuple[bytes, bytes, dict[str, Any]]:
         """返回 (BaseColor PNG, 四视角拼图 PNG, 信息)。"""
         # 出模刚用完显卡，先让 meshgen 卸载，SDXL 才放得下
         try:

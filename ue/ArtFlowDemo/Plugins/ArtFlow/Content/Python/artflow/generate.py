@@ -16,6 +16,7 @@ UE 侧步骤耗时（ue_capture / ue_upload / ue_fetch / ue_import）在结束�
     generate.start_texture_compare("mossy cobblestone", asset="Cobble")               # 每个底模各出一套
     generate.start_mesh_from_selection(target_height_m=0.8)     # P3：选中一张概念图贴图 → 图生 3D
     generate.start_mesh(image_path="E:/ArtFlow/refs/crate.png", asset="Crate")
+    generate.start_retexture("old wooden chest", source_job="concept_…")   # 给选中模型画贴图，直接贴回它身上
     generate.start_vfx("fire", "campfire flames")               # P4：一句描述 → 序列帧 → Flipbook → Niagara
 """
 
@@ -59,6 +60,7 @@ class GenerationRun:
         self.job: dict | None = None
         self.job_id: str | None = None
         self.capture = None
+        self.target = None           # retexture：当初选中的模型
         self.import_result: dict | None = None
         self.timings: list[dict] = []
         self.t_start = time.time()
@@ -102,6 +104,8 @@ class GenerationRun:
             self._capture_and_upload()
         elif self.kind == "mesh":
             self._submit_mesh()
+        elif self.kind == "retexture":
+            self._submit_retexture()
         elif self.kind == "vfx":
             self._submit_json("/vfx", "提交特效序列帧任务")
         else:
@@ -194,6 +198,40 @@ class GenerationRun:
         client.run_async(lambda: client.post_multipart("/mesh", {"params": params_json}, files), _done,
                          name="ArtFlowMesh")
 
+    # ------------------------------------------------------------ 1'''. 导出选中模型，提交画贴图任务
+    def _submit_retexture(self) -> None:
+        import json
+
+        from . import retexture
+
+        self._set("capturing", "导出选中的模型")
+        t0 = time.time()
+        try:
+            self.target = retexture.selected_target()
+            stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+            path = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_saved_dir()),
+                                "ArtFlow", "captures", stamp, "model.fbx")
+            data = retexture.export_fbx(self.target.mesh, path)
+        except Exception as exc:  # noqa: BLE001
+            self._fail(str(exc))
+            return
+        self.params.setdefault("asset", self.target.asset_hint)
+        self._timing("ue_capture", t0, note=f"{self.target.mesh.rsplit('.', 1)[-1]} FBX {len(data) / 1e6:.1f}MB")
+        params_json = json.dumps(self.params, ensure_ascii=False)
+        files = {"model": ("model.fbx", data, "application/octet-stream")}
+        self._set("uploading", "上传模型")
+        t1 = time.time()
+
+        def _done(r: dict) -> None:
+            self._timing("ue_upload", t1, ok=r["ok"])
+            if not r["ok"]:
+                self._fail(f"提交失败：{r['error']}")
+                return
+            self._on_submitted(r["value"])
+
+        client.run_async(lambda: client.post_multipart("/retexture", {"params": params_json}, files), _done,
+                         name="ArtFlowRetexture")
+
     # ------------------------------------------------------------ 2. 轮询
     def _on_submitted(self, job: dict) -> None:
         self.job, self.job_id = job, job["job_id"]
@@ -282,6 +320,10 @@ class GenerationRun:
         try:
             if self.job.get("kind") == "mesh":
                 self.import_result = mesh_importer.import_mesh_job(self.job, files)
+            elif self.job.get("kind") == "retexture":
+                from . import retexture
+
+                self.import_result = retexture.import_job(self.job, files, self.target)
             elif self.job.get("kind") == "vfx":
                 self.import_result = vfx_importer.import_vfx_job(self.job, files, **self.import_options)
             else:
@@ -295,7 +337,11 @@ class GenerationRun:
         self._timing("ue_import", t0, note=f"{len(res['assets'])} 个资产，规范检查 {counts}")
         # 在 Content Browser 里定位到结果
         unreal.EditorAssetLibrary.sync_browser_to_objects(res["assets"])
-        self._finish(f"已导入 {res['folder']}")
+        msg = f"已导入 {res['folder']}"
+        if "applied" in res:
+            msg = "材质已贴到选中的模型上，Ctrl+Z 可换回" if res["applied"] else \
+                f"{msg}。原来选中的模型不在当前关卡里了，请手动把 MI 拖上去"
+        self._finish(msg)
 
     def _finish(self, message: str) -> None:
         self._report_timings(imported=self.import_result)
@@ -427,6 +473,21 @@ def start_texture_compare(prompt: str, asset: str = "Surface", seed: int | None 
     if seed is not None:
         params["seed"] = seed
     return TextureCompare(params, models, on_status).start()
+
+
+def start_retexture(prompt: str = "", source_job: str | None = None, asset: str | None = None,
+                    seed: int | None = None, texture_style: str | None = None, on_status=None,
+                    **extra) -> GenerationRun:
+    """给关卡里选中的模型画四视角贴图，完成后直接贴回它身上。
+
+    source_job 给了概念图任务就默认跟随它的配色；texture_style = none / refs 文件名 / concept。"""
+    if not prompt and not source_job:
+        raise ValueError("prompt 和 source_job 至少给一个")
+    params = {"prompt": prompt, "texture_style": texture_style or ("concept" if source_job else "none"), **extra}
+    for k, v in (("source_job", source_job), ("asset", asset), ("seed", seed)):
+        if v is not None:
+            params[k] = v
+    return GenerationRun("retexture", params, on_status).start()
 
 
 def start_mesh(source_job: str | None = None, image_path: str | None = None, asset: str | None = None,

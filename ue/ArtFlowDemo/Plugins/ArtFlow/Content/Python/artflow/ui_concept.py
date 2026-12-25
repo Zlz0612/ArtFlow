@@ -13,6 +13,7 @@ EUW 由 Unreal MCP（UMGToolSet）创建，只放按名字约定的控件，逻�
     BtnStage (Button)                        在场景里摆对比展台 / 切换材质
     BtnComparePage (Button)                  浏览器打开对比页
     BtnConcept (Button)                      截图并生成概念图
+    BtnRetexture (Button)                    按概念图给选中的模型画贴图并贴上去
     BtnTexture (Button)                      生成无缝贴图
     BtnCancel (Button)                       取消当前任务
     BtnOpenFolder (Button)                   在 Content Browser 定位最近一次结果
@@ -33,7 +34,9 @@ PANEL_ASSET = "/ArtFlow/UI/EUW_ArtFlow_Concept"
 STYLE_AUTO, STYLE_PLACEHOLDER, STYLE_NONE = "自动（refs 第一张 / 占位图）", "占位图", "不用风格参考"
 
 MODEL_DEFAULT = "默认底模"
-_STATE: dict = {"widget": None, "run": None, "last_assets": [], "history": [], "models": {}, "compare": None}
+_STATE: dict = {"widget": None, "run": None, "last_assets": [], "history": [], "models": {}, "compare": None,
+                "concept_for": {}}          # 概念图任务号 → 截图时选中的网格，画贴图时用来判断是不是同一个物体
+_KIND_TEXT = {"concept": "概念图", "texture": "贴图", "retexture": "模型贴图"}
 _STATE_TEXT = {
     "capturing": "截图中", "uploading": "上传中", "queued": "排队中", "running": "生成中",
     "fetching": "取回结果", "importing": "导入中", "done": "完成", "failed": "失败", "cancelled": "已取消",
@@ -52,6 +55,8 @@ def open_panel():
     release_events("concept")
     bind_event("concept", _w("BtnConcept").on_clicked, on_concept)
     bind_event("concept", _w("BtnTexture").on_clicked, on_texture)
+    if _has_prop(widget, "BtnRetexture"):
+        bind_event("concept", _w("BtnRetexture").on_clicked, on_retexture)
     bind_event("concept", _w("BtnCancel").on_clicked, on_cancel)
     bind_event("concept", _w("BtnRefreshRefs").on_clicked, refresh_lists)
     if _has_prop(widget, "ModelCombo"):
@@ -139,11 +144,11 @@ def _style_value() -> str | None:
 
 
 # ---------------------------------------------------------------- 参数
-def _common_params(surface: bool = False) -> dict | None:
+def _common_params(surface: bool = False, need_prompt: bool = True) -> dict | None:
     """surface=True 取表面材质描述。旧版面板资产没有 SurfaceText，退回共用的 PromptText。"""
     split = _has_prop(_STATE["widget"], "SurfaceText")
     prompt = str(_w("SurfaceText" if surface and split else "PromptText").get_text()).strip()
-    if not prompt:
+    if not prompt and need_prompt:
         _set_status("先在 ② 填写表面材质描述，例如 old wooden planks。" if surface
                     else "先在 ① 填写物体描述，例如 weathered wooden treasure chest。")
         return None
@@ -181,6 +186,56 @@ def on_concept() -> None:
     if style:
         params["style_ref"] = style
     run = generate.GenerationRun("concept", params, on_status=_on_status)
+    _STATE["run"] = run
+    run.concept_mesh = _selected_mesh()
+    run.start()
+
+
+def _selected_mesh() -> str | None:
+    from . import retexture
+
+    try:
+        return retexture.selected_target().mesh
+    except RuntimeError:
+        return None
+
+
+def _pick_concept(mesh: str) -> str | None:
+    """画贴图参考哪张概念图：Content Browser 里选中的 > 本次会话给同一个模型出的最近一张。
+
+    概念图导入后会被自动选中，所以选中的那张如果是给别的模型出的，不算数。"""
+    owner = _STATE["concept_for"]
+    for obj in unreal.EditorUtilityLibrary.get_selected_assets():
+        if isinstance(obj, unreal.Texture2D):
+            job = unreal.EditorAssetLibrary.get_metadata_tag(obj, "ArtFlow.JobId") or ""
+            if job.startswith("concept_") and owner.get(job, mesh) in (mesh, None):
+                return job
+    return next((j for j, m in reversed(list(owner.items())) if m == mesh), None)
+
+
+def on_retexture() -> None:
+    from . import retexture
+
+    if _busy():
+        return
+    try:
+        mesh = retexture.selected_target().mesh
+    except RuntimeError as exc:
+        _set_status(str(exc))
+        return
+    job = _pick_concept(mesh)
+    params = _common_params(need_prompt=job is None)
+    if params is None:
+        return
+    style = _style_value() or "none"
+    if job:
+        # 选了具体的风格图就直接用它：实测比「先出带风格的概念图、再跟随概念图」的风格更明显
+        if style in ("none", "placeholder"):
+            style = "concept"
+        params["source_job"] = job
+    params["texture_style"] = style
+    run = generate.GenerationRun("retexture", params, on_status=_on_status)
+    run.ref_note = f"跟随概念图 {job}" if style == "concept" else f"按描述画，风格参考：{style}"
     _STATE["run"] = run
     run.start()
 
@@ -285,13 +340,17 @@ def _on_compare(cmp: generate.TextureCompare, run) -> None:
 
 
 def _on_status(run: generate.GenerationRun) -> None:
-    kind = "概念图" if run.kind == "concept" else "贴图"
+    kind = _KIND_TEXT.get(run.kind, run.kind)
     from . import ui_style
 
     tone = ui_style.run_tone(run.state)
     head = f"[{kind}] {_STATE_TEXT.get(run.state, run.state)}"
     if run.job_id:
         head += f"  {run.job_id}"
+    if getattr(run, "ref_note", None):
+        head += f"\n{run.ref_note}"
+    if run.kind == "concept" and run.state == "done":
+        _STATE["concept_for"][run.job_id] = getattr(run, "concept_mesh", None)
     _set_status(f"{head}\n{run.message}", tone)
     if run.state in ("done", "failed", "cancelled"):
         _STATE["history"].insert(0, run)
@@ -329,7 +388,7 @@ def _render_history() -> None:
     for i, run in enumerate(_STATE["history"][:30]):
         steps = " · ".join(f"{x['step'][3:]} {x['duration_s']:.1f}s" for x in run.timings)
         server = (run.job or {}).get("total_server_s")
-        title = ("概念图" if run.kind == "concept" else "贴图") + "  " + f"{run.job_id or '-'}"
+        title = _KIND_TEXT.get(run.kind, run.kind) + "  " + f"{run.job_id or '-'}"
         model = ((run.job or {}).get("metadata") or {}).get("ArtFlow.ModelName")
         if model:
             title += f"  {model}"

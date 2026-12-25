@@ -1,4 +1,4 @@
-# P5 Agent：用自然语言操作编辑器（47 个 ArtFlow 工具 + Unreal MCP）
+# P5 Agent：用自然语言操作编辑器（48 个 ArtFlow 工具 + Unreal MCP）
 
 > 代码：`ue/ArtFlowDemo/Plugins/ArtFlow/Content/Python/artflow/toolsets/`
 > 演示指令与实测：[agent_prompts.md](agent_prompts.md)；录屏脚本：[demo/agent.md](demo/agent.md)
@@ -17,7 +17,7 @@ TA 和美术每天有大量「意图很简单、操作很碎」的活：
 
 这些活的共同点是：**说清楚只要一句话，执行却要几十次点击，而且一旦点错很难回退**。
 
-P5 把 ArtFlow 的能力包成 47 个带描述和参数 schema 的工具，通过 UE 5.8 自带的 Unreal MCP 开放给 Claude Code 等 LLM 客户端。美术用一句中文描述要做的事，LLM 自己选工具、组参数，大批量或多步骤的修改先列出计划给人确认，所有改动都可以撤销。
+P5 把 ArtFlow 的能力包成 48 个带描述和参数 schema 的工具，通过 UE 5.8 自带的 Unreal MCP 开放给 Claude Code 等 LLM 客户端。美术用一句中文描述要做的事，LLM 自己选工具、组参数，大批量或多步骤的修改先列出计划给人确认，所有改动都可以撤销。
 
 ## 2. 为什么这样设计
 
@@ -31,16 +31,16 @@ P5 把 ArtFlow 的能力包成 47 个带描述和参数 schema 的工具，通�
 
 引擎自带的 `editor_toolset`（ActorTools、MaterialTools……）也是这么写的，所以**没有用 C++ 薄封装的必要**。Python 的好处是能直接复用 P1–P4 的规则引擎、导入器和生成客户端，改完热重载，不用重新编译。
 
-注册在 `artflow.on_editor_startup()` 里完成，编辑器启动后日志里有一行「Agent 工具已注册：47 个（5 个 Toolset）」。
+注册在 `artflow.on_editor_startup()` 里完成，编辑器启动后日志里有一行「Agent 工具已注册：48 个（5 个 Toolset）」。
 
-### 2.2 工具清单：5 组 47 个
+### 2.2 工具清单：5 组 48 个
 
 | Toolset | 数量 | 内容 |
 |---|---|---|
 | `ArtFlowQueryTools` 查询 | 10 | 当前选择、按目录找资产、网格 / 贴图 / MI 指标、关卡 Actor、生成资产、规则列表、服务状态 |
 | `ArtFlowAssetTools` 资产处理 | 9 | MI 标量 / 向量 / 贴图参数、LOD、Nanite、简单碰撞、光照贴图 UV、贴图设置、存盘 |
 | `ArtFlowSceneTools` 场景操作 | 8 | 网格摆放、设变换、随机变换、贴地、换网格、换材质、删除、选中并聚焦 |
-| `ArtFlowGenerateTools` 生成请求 | 5 | 概念图、无缝贴图、图生 3D、特效序列帧、特效预设 |
+| `ArtFlowGenerateTools` 生成请求 | 6 | 概念图、无缝贴图、给选中模型画贴图、图生 3D、特效序列帧、特效预设 |
 | `ArtFlowJobTools` 任务与报告 | 15 | 任务状态 / 列表 / 取消、耗时、规范检查、撤销、5 个 `plan_*`、`get_plan` / `discard_plan` / `execute_plan` / `revert_plan` |
 
 和引擎自带工具的分工：通用操作（新建 MI、读写任意属性、导入文件）直接用引擎的 `MaterialInstanceTools` / `ObjectTools` / `AssetTools`，ArtFlow 不重复实现。最初计划里的 `create_material_instance` 就是因为和引擎工具重复而删掉的。ArtFlow 只做两类事：带美术规范语义的操作（规范检查、按母版改参数、贴地、按网格摆放），以及批量、可撤销、需要先出计划的操作。
@@ -106,7 +106,7 @@ P5 把 ArtFlow 的能力包成 47 个带描述和参数 schema 的工具，通�
    ```powershell
    .\scripts\Run-ArtFlow.ps1 -Mode UETest -Phase P5
    ```
-   检查注册数量、描述、`dry_run`、plan 工具是否齐全，再跑 86 个单元测试，结果写到 `Saved/ArtFlow/p5_selftest.json`。
+   检查注册数量、描述、`dry_run`、plan 工具是否齐全，再跑 88 个单元测试，结果写到 `Saved/ArtFlow/p5_selftest.json`。
 5. 开发期修改工具代码后的热重载：`scripts/ue_exec.py -f scripts/ue_reload_toolsets.py`。
 
 ## 4. 实测结果（2026-12-08，UE 5.8.4，RTX 2080 SUPER 8 GB）
