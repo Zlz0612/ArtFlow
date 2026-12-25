@@ -44,7 +44,7 @@ P1 规范检查（51 条规则，24 条一键修复）→ 进库即合规
 
 ## 1. 第一次安装
 
-前提：Windows 11、Docker Desktop（WSL2 后端）、NVIDIA 驱动、Git + Git LFS、UE 5.8（Epic Launcher）。8 GB 显存可以跑（自动选 low 档）。
+前提：Windows 11、Docker Desktop（WSL2 后端）、NVIDIA 驱动、Git + Git LFS、UE 5.8（`ue5.8` 分支）或 5.9（`ue5.9` 分支），见 [engine_versions.md](engine_versions.md)。8 GB 显存可以跑（自动选 low 档）。
 
 1. 克隆仓库（PowerShell（Windows））：
 
@@ -73,7 +73,7 @@ P1 规范检查（51 条规则，24 条一键修复）→ 进库即合规
 
    Doctor 只读体检并写 `docs/environment/<机器>.md`；Build 构建镜像；Models 按档位下载模型到 Docker 卷；Smoke 跑单元测试和真实出图 / 出模任务。
 4. 风格参考图放到 `REFS_DIR`（默认 `E:\ArtFlow\refs`），没有时用占位图。
-5. 用 UE 5.8 打开 `ue/ArtFlowDemo/ArtFlowDemo.uproject`。Output Log 里出现 `[ArtFlow] ... loaded` 和「orchestrator 在线」即正常；Unreal MCP 随工程自动启动。
+5. 用当前分支对应的 UE 版本打开 `ue/ArtFlowDemo/ArtFlowDemo.uproject`。Output Log 里出现 `[ArtFlow] ... loaded` 和「orchestrator 在线」即正常；Unreal MCP 随工程自动启动。
 6. （可选，P6）`-Mode DifyUp` 启动 Dify，按 [services/dify/README.md](../services/dify/README.md) 建管理员、填 LLM Key、导入并发布 `artflow_workflow.yml`。
 
 ## 2. 日常启动与停止

@@ -14,6 +14,9 @@ def register_automation() -> None:
     """注册到 UE Automation（Session Frontend / AutomationTestToolset 可见）。"""
     global _test_runner
     import unreal
+
+    from ... import compat
+    compat.ensure_python_test_bridge()
     if _test_runner is None and hasattr(unreal, "PythonTestRunner"):
         _test_runner = unreal.PythonTestRunner.create(
             "AI.ArtFlow.Toolsets", unreal.PythonTestRunnerSearchOptions(root_module=__name__))

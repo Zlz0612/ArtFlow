@@ -1,6 +1,6 @@
 # ArtFlow：AI 美术资产管线
 
-**把 ComfyUI、图生 3D、Blender 无头处理和 UE 5.8 编辑器串成一条可演示、可度量的道具管线。从一句描述到引擎里能直接摆放的道具，全程有耗时记录；编辑器工具通过 Unreal MCP 开放给 LLM Agent。**
+**把 ComfyUI、图生 3D、Blender 无头处理和 UE 编辑器（5.8 / 5.9）串成一条可演示、可度量的道具管线。从一句描述到引擎里能直接摆放的道具，全程有耗时记录；编辑器工具通过 Unreal MCP 开放给 LLM Agent。**
 
 > **使用说明（全流程 + 每个面板怎么用）：[docs/usage.md](docs/usage.md)** · **出图与录像操作手册（照着点就能完成）：[docs/operation_manual.md](docs/operation_manual.md)**
 >
@@ -26,7 +26,7 @@
 flowchart LR
   subgraph WIN["Windows 宿主机"]
     direction TB
-    UE["UE 5.8 编辑器 · ArtFlowDemo<br/>ArtFlow 插件：Python 工具库 + 面板<br/>规范检查 51 条 · 48 个 Toolset 工具"]
+    UE["UE 5.8 / 5.9 编辑器 · ArtFlowDemo<br/>ArtFlow 插件：Python 工具库 + 面板<br/>规范检查 51 条 · 48 个 Toolset 工具"]
     MCP["Unreal MCP<br/>127.0.0.1:8000/mcp"]
     CC["Claude Code 等 MCP 客户端"]
     CC -- 自然语言 --> MCP --> UE
@@ -72,7 +72,7 @@ flowchart LR
 
 ## 快速开始
 
-前提：Windows 11 + Docker Desktop（WSL2 后端）+ NVIDIA 驱动 + Git LFS + UE 5.8（Epic Launcher 安装）。8 GB 显存可以跑（low 档）。
+前提：Windows 11 + Docker Desktop（WSL2 后端）+ NVIDIA 驱动 + Git LFS + UE 5.8（`ue5.8` 分支）或 5.9（`ue5.9` 分支）。两个版本怎么分支、怎么同时用见 [docs/engine_versions.md](docs/engine_versions.md)。8 GB 显存可以跑（low 档）。
 
 在仓库根目录执行（PowerShell（Windows））：
 
@@ -96,7 +96,7 @@ flowchart LR
 .\scripts\Run-ArtFlow.ps1 -Mode Smoke -WithUE
 ```
 
-1. **Doctor**：只读体检（GPU、WSL、Docker、容器内 GPU、UE 5.8、磁盘、端口），结果写到 `docs/environment/<机器>.md`。
+1. **Doctor**：只读体检（GPU、WSL、Docker、容器内 GPU、UE、磁盘、端口），结果写到 `docs/environment/<机器>.md`。
 2. **Build / Models**：构建镜像，按档位下载模型到 Docker 卷。国内网络在 `.env` 里配 `HF_ENDPOINT`、pip 源和镜像加速前缀。
 3. **Run**：启动服务，等待健康检查通过。
 4. **Smoke**：单元测试，加上 P2–P6 的真实出图 / 出模任务；`-WithUE` 时还会检查编辑器里能 `import artflow`。

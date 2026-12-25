@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import unreal
 
+from ... import compat
 from .. import classify
 from ..model import rule
 from ._common import asset_class_of_package, is_translucent
@@ -130,13 +131,13 @@ def mat_texture_slots(ctx):
 
 def _stats(ctx):
     if "stats" not in ctx.cache.extra.setdefault(ctx.object_path, {}):
-        ctx.cache.extra[ctx.object_path]["stats"] = _mel().get_statistics(ctx.obj)
+        ctx.cache.extra[ctx.object_path]["stats"] = compat.material_statistics(ctx.obj)
     return ctx.cache.extra[ctx.object_path]["stats"]
 
 
 def _compiled(stats) -> bool:
-    """着色器编译失败（例如采样器超限）时没有 shader map，统计返回 instructions=0、samplers=-1。"""
-    return int(stats.get_editor_property("num_samplers")) >= 0
+    """着色器编译失败（例如采样器超限）时没有统计数据，见 compat.material_statistics。"""
+    return stats is not None
 
 
 def _static_sampler_estimate(material) -> int:

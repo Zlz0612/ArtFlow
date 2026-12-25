@@ -5,7 +5,7 @@
 - 生成流程只碰 User 参数这一层「公开接口」，不依赖模板内部的模块结构，模板改了代码也不用跟着改；
 - 复制出来的是独立资产，美术可以接着手调，不影响模板和其他特效。
 
-实现方式：UE 5.8 的 Niagara 编辑没有 Python API，但 NiagaraToolsets 插件把 Niagara 编辑操作注册到了
+实现方式：UE 5.8 / 5.9 的 Niagara 编辑没有 Python API，但 NiagaraToolsets 插件把 Niagara 编辑操作注册到了
 Toolset Registry（Unreal MCP 用的也是它），Python 可以通过 unreal.ToolsetRegistry.execute_tool 调同一组工具。
 所以模板也能用代码重建（ensure_template），不是只能在编辑器里手搭 —— 手动搭建的步骤另见
 docs/vfx_niagara_template.md（模板被改坏、或换了没有 NiagaraToolsets 的引擎版本时用）。
@@ -29,6 +29,8 @@ from __future__ import annotations
 import json
 
 import unreal
+
+from .. import compat
 
 TOOLSET = "NiagaraToolsets.NiagaraToolset_System"
 VFX_DIR = "/Game/ArtFlow/VFX"
@@ -165,7 +167,7 @@ def build_template(path: str = TEMPLATE) -> None:
     props = {"MaterialUserParamBinding": {"parameter": {"name": "User.SpriteMaterial"}},
              "Material": _ref(USER_PARAMS["SpriteMaterial"][1]),
              "SortMode": "ViewDistance"}
-    call("SetRendererData", {"renderer": _stack_ref(path, renderer=0),
+    call("SetRendererData", {compat.niagara_renderer_arg(): _stack_ref(path, renderer=0),
                              "rendererData": {"propertyValues": json.dumps(props)}})
 
 

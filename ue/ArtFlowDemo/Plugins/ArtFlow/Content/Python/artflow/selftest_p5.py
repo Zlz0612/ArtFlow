@@ -4,7 +4,7 @@ Run-ArtFlow.ps1 -Mode UETest -Phase P5 会调用 run()（同步，约 1 分钟�
 
 校验项：
     1. 5 个 ArtFlow Toolset 都在 ToolsetRegistry 里，工具总数 ≥ 30
-    2. 每个工具都有描述（≥ 40 字），写给 LLM 的描述里写清了「能不能撤销」
+    2. 每个工具的说明（描述 + 参数说明，两版引擎拆分方式不同）合计 ≥ 40 字，写给 LLM 的描述里写清了「能不能撤销」
     3. 直接改资产 / 场景的工具都有 dry_run 参数；批量工具都有对应的 plan_* 工具
     4. toolsets.tests 的全部单元测试通过（查询、写操作 + Ctrl+Z、plan → execute → revert、生成请求参数校验）
 """
@@ -40,9 +40,12 @@ def _tools() -> list[dict]:
         schema = json.loads(unreal.ToolsetRegistry.get_toolset_json_schema(cls.static_class()) or "{}")
         for t in schema.get("tools", []):
             params = t.get("inputSchema") or t.get("input_schema") or t.get("parameters") or {}
+            props = params.get("properties") or {}
             out.append({"toolset": cls.__name__, "name": t.get("name", ""),
                         "description": t.get("description", ""),
-                        "params": sorted((params.get("properties") or {}).keys())})
+                        # 5.8 把 docstring 的 Args 整段留在描述里，5.9 拆到各参数的 description
+                        "param_docs": "".join(str(p.get("description") or "") for p in props.values()),
+                        "params": sorted(props)})
     return out
 
 
@@ -60,7 +63,7 @@ def run() -> dict:
     c = out["checks"]
     c["registered"] = {"pass": len(tools) >= 30 and len(toolset_names) == 5,
                        "tools": len(tools), "toolsets": sorted(toolset_names)}
-    short_desc = [t["name"] for t in tools if len(t["description"].strip()) < 40]
+    short_desc = [t["name"] for t in tools if len((t["description"] + t["param_docs"]).strip()) < 40]
     c["descriptions"] = {"pass": not short_desc, "too_short": short_desc}
     write = [t for t in tools if _short(t["name"]) in WRITE_TOOLS]
     no_dry = [t["name"] for t in write if "dry_run" not in t["params"]]

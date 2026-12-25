@@ -1,6 +1,6 @@
 """把 Python 代码 / 文件发到正在运行的 UE 编辑器里执行（开发与回归测试用）。
 
-执行环境：PowerShell（Windows），用 UE 自带的 Python 运行，不依赖全局 Python：
+执行环境：PowerShell（Windows），用 UE 自带的 Python 运行，不依赖全局 Python（5.9 的路径是 Python3\\3.13\\Win64）：
     & "$env:UE_ROOT\\Engine\\Binaries\\ThirdParty\\Python3\\Win64\\python.exe" scripts\\ue_exec.py -c "import artflow; print(artflow.__version__)"
     & ...python.exe scripts\\ue_exec.py -f scripts\\ue_p1_test.py
 
@@ -21,12 +21,12 @@ def find_engine_root() -> Path:
     env = os.environ.get("UE_ROOT")
     if env:
         return Path(env)
-    # 本脚本由引擎自带 python.exe 运行时：.../Engine/Binaries/ThirdParty/Python3/Win64/python.exe
+    # 本脚本由引擎自带 python.exe 运行时：.../ThirdParty/Python3/Win64/（5.8）或 .../Python3/3.13/Win64/（5.9）
     exe = Path(sys.executable).resolve()
     for parent in exe.parents:
         if (parent / "Engine" / "Plugins").is_dir():
             return parent
-    raise SystemExit("找不到 UE 安装目录：请设置环境变量 UE_ROOT（例如 G:\\EPIC\\UE_5.8）")
+    raise SystemExit("找不到 UE 安装目录：请设置环境变量 UE_ROOT（例如 G:\\EPIC\\UE_5.9）")
 
 
 def load_remote_execution():
@@ -38,15 +38,25 @@ def load_remote_execution():
     return remote_execution
 
 
-def run(command: str, timeout: float, project: str = "ArtFlowDemo") -> int:
+DEFAULT_PROJECT = "ArtFlowDemo"
+PROJECT_DIR = Path(__file__).resolve().parent.parent / "ue" / DEFAULT_PROJECT
+
+
+def _same_dir(a: str, b: Path) -> bool:
+    return os.path.normcase(os.path.realpath(a)) == os.path.normcase(os.path.realpath(b))
+
+
+def run(command: str, timeout: float, project: str = DEFAULT_PROJECT) -> int:
     re_mod = load_remote_execution()
     remote = re_mod.RemoteExecution()
     remote.start()
     try:
-        # 同时开着别的工程的编辑器时，只连工程名匹配的那个（不再取第一个发现的节点）
+        # 同时开着别的工程的编辑器时，只连工程名匹配的那个（不再取第一个发现的节点）。
+        # 5.8 / 5.9 两份检出的工程同名，默认工程还要核对目录：测试脚本会删测试资产，不能发错编辑器
         def pick():
-            nodes = remote.remote_nodes
-            return next((n for n in nodes if not project or n.get("project_name") == project), None)
+            return next((n for n in remote.remote_nodes if not project or (
+                n.get("project_name") == project
+                and (project != DEFAULT_PROJECT or _same_dir(n.get("project_root", ""), PROJECT_DIR)))), None)
 
         deadline = time.time() + timeout
         node = pick()
@@ -54,8 +64,10 @@ def run(command: str, timeout: float, project: str = "ArtFlowDemo") -> int:
             time.sleep(0.2)
             node = pick()
         if node is None:
-            seen = [n.get("project_name") for n in remote.remote_nodes]
-            print(f"[ue_exec] 没有发现工程 {project} 的编辑器（发现：{seen}）：确认 UE 已打开、"
+            seen = [f"{n.get('project_name')} @ {n.get('project_root')} (UE {n.get('engine_version')})"
+                    for n in remote.remote_nodes]
+            where = f"（{PROJECT_DIR}）" if project == DEFAULT_PROJECT else ""
+            print(f"[ue_exec] 没有发现工程 {project}{where} 的编辑器（发现：{seen}）：确认打开的是这份检出里的工程、"
                   "工程开启了 Python Remote Execution", file=sys.stderr)
             return 2
         remote.open_command_connection(node["node_id"])
@@ -79,7 +91,7 @@ def main() -> int:
     g.add_argument("-c", "--code", help="要执行的 Python 代码")
     g.add_argument("-f", "--file", help="要执行的 Python 文件（在编辑器里按文件执行）")
     ap.add_argument("--timeout", type=float, default=8.0, help="发现编辑器的等待秒数")
-    ap.add_argument("--project", default="ArtFlowDemo", help="只连这个工程的编辑器；传空字符串表示取第一个")
+    ap.add_argument("--project", default=DEFAULT_PROJECT, help="只连这个工程的编辑器；传空字符串表示取第一个")
     args = ap.parse_args()
     if args.file:
         command = str(Path(args.file).resolve()).replace("\\", "/")

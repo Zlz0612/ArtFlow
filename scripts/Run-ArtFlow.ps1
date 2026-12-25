@@ -7,7 +7,7 @@
   每次运行都会按显存自动选择档位（config/profiles/<low|mid|high>.env），
   并把探测到的显卡信息写入 .artflow/runtime.env，再传给 docker compose。
 
-  -Mode Doctor        只读体检：GPU / WSL / Docker / 容器内 GPU / UE 5.8 / Git LFS / 磁盘 / 端口，
+  -Mode Doctor        只读体检：GPU / WSL / Docker / 容器内 GPU / UE / Git LFS / 磁盘 / 端口，
                       结果写到 docs/environment/<ARTFLOW_MACHINE>.md
   -Mode Build         构建镜像（comfyui / meshgen / blender / orchestrator / models）
   -Mode Models        按当前档位清单下载模型到 named volume（可重复执行，已下载的跳过）
@@ -184,17 +184,41 @@ function Get-LocalServices($Rt) {
     return $svc + @('blender', 'orchestrator')
 }
 
+# 本分支对应的引擎版本：以 .uproject 的 EngineAssociation 为准，脚本里不写死
+function Get-UEVersion { return (Get-Content $UProject -Raw -Encoding UTF8 | ConvertFrom-Json).EngineAssociation }
+
+# 引擎自带的 python.exe：5.8 在 Python3\Win64，5.9 起多了一层版本目录（Python3\3.13\Win64）
+function Get-UEPython([string]$UERoot) {
+    $base = Join-Path $UERoot 'Engine\Binaries\ThirdParty\Python3'
+    $hit = @("$base\Win64\python.exe", "$base\*\Win64\python.exe") | ForEach-Object { Get-Item $_ -ErrorAction SilentlyContinue } |
+        Select-Object -First 1
+    if (-not $hit) { throw "引擎目录里没有自带的 python.exe：$base" }
+    return $hit.FullName
+}
+
 function Find-UERoot($Cfg) {
+    $ver = Get-UEVersion
     $explicit = Get-Cfg $Cfg 'UE_ROOT' ''
-    if ($explicit) { return $explicit }
+    if ($explicit) {
+        # 每个引擎版本一个分支，.env 却常常是从另一份检出拷来的：版本对不上就不用它，免得拿错引擎打开工程
+        $bv = Join-Path $explicit 'Engine\Build\Build.version'
+        if (-not (Test-Path $bv)) { return $explicit }
+        $v = Get-Content $bv -Raw | ConvertFrom-Json
+        $actual = "$($v.MajorVersion).$($v.MinorVersion)"
+        if ($ver -notmatch '^\d+\.\d+$' -or $actual -eq $ver) { return $explicit }
+        Write-Note ".env 的 UE_ROOT 是 UE $actual，本分支的工程要 UE $ver，改为自动查找"
+    }
     $dat = Join-Path $env:ProgramData 'Epic\UnrealEngineLauncher\LauncherInstalled.dat'
     if (Test-Path $dat) {
         $hit = (Get-Content $dat -Raw | ConvertFrom-Json).InstallationList |
-            Where-Object { $_.AppName -eq 'UE_5.8' } | Select-Object -First 1
+            Where-Object { $_.AppName -eq "UE_$ver" } | Select-Object -First 1
         if ($hit) { return $hit.InstallLocation }
     }
-    $reg = Get-ItemProperty 'HKLM:\SOFTWARE\EpicGames\Unreal Engine\5.8' -ErrorAction SilentlyContinue
+    $reg = Get-ItemProperty "HKLM:\SOFTWARE\EpicGames\Unreal Engine\$ver" -ErrorAction SilentlyContinue
     if ($reg) { return $reg.InstalledDirectory }
+    # 不是 Launcher 装的引擎（拷贝安装、自编译）登记在这里，双击 .uproject 也靠它找引擎
+    $builds = Get-ItemProperty 'HKCU:\SOFTWARE\Epic Games\Unreal Engine\Builds' -ErrorAction SilentlyContinue
+    if ($builds -and $builds.PSObject.Properties[$ver]) { return ($builds.$ver -replace '/', '\') }
     return $null
 }
 
@@ -235,8 +259,8 @@ function Invoke-Doctor {
     $ue = Find-UERoot $rt.Cfg
     $ueOk = $ue -and (Test-Path (Join-Path $ue 'Engine\Binaries\Win64\UnrealEditor.exe'))
     $mcp = $ue -and (Test-Path (Join-Path $ue 'Engine\Plugins\Experimental\ModelContextProtocol'))
-    if ($ueOk) { Add-Row 'UE 5.8' $true "$ue（Unreal MCP 插件：$(if ($mcp) {'有'} else {'没有'})）" }
-    else { Add-Row 'UE 5.8' $false '未找到。请用 Epic Launcher 安装 5.8，或在 .env 里填 UE_ROOT' }
+    if ($ueOk) { Add-Row "UE $(Get-UEVersion)" $true "$ue（Unreal MCP 插件：$(if ($mcp) {'有'} else {'没有'})）" }
+    else { Add-Row "UE $(Get-UEVersion)" $false "未找到。请用 Epic Launcher 安装 $(Get-UEVersion)，或在 .env 里填 UE_ROOT" }
 
     $lfs = Invoke-Native 'git' @('lfs', 'version') -Capture
     Add-Row 'Git LFS' ($lfs.Code -eq 0) $lfs.Out
@@ -302,13 +326,13 @@ function Invoke-Run($Rt) {
 
 function Invoke-UESmoke($Rt) {
     $ue = Find-UERoot $Rt.Cfg
-    if (-not $ue) { return @{ Ok = $false; Detail = '未找到 UE 5.8' } }
+    if (-not $ue) { return @{ Ok = $false; Detail = "未找到 UE $(Get-UEVersion)" } }
     $exe = Join-Path $ue 'Engine\Binaries\Win64\UnrealEditor-Cmd.exe'
     $script = Join-Path $RepoRoot 'scripts\ue_smoke.py'
     $result = Join-Path $RepoRoot 'ue\ArtFlowDemo\Saved\ArtFlow\ue_smoke.json'
     $log = Join-Path $StateDir 'ue_smoke.log'
     if (Test-Path $result) { Remove-Item $result -Force }
-    Write-Note '无头启动 UE 5.8 执行 import artflow（首次打开工程较慢，可能需要几分钟）'
+    Write-Note "无头启动 UE $(Get-UEVersion) 执行 import artflow（首次打开工程较慢，可能需要几分钟）"
     $ueArgs = @("`"$UProject`"", '-run=pythonscript', "-script=`"$script`"", '-unattended', '-nopause',
                 '-nosplash', '-NullRHI', '-stdout', '-FullStdOutLogOutput')
     $p = Start-Process -FilePath $exe -ArgumentList $ueArgs -NoNewWindow -PassThru `
@@ -489,8 +513,8 @@ function Invoke-Smoke {
 function Invoke-UETest {
     $rt = Initialize-Runtime
     $ue = Find-UERoot $rt.Cfg
-    if (-not $ue) { throw '未找到 UE 5.8' }
-    $py = Join-Path $ue 'Engine\Binaries\ThirdParty\Python3\Win64\python.exe'
+    if (-not $ue) { throw "未找到 UE $(Get-UEVersion)" }
+    $py = Get-UEPython $ue
     $exec = Join-Path $RepoRoot 'scripts\ue_exec.py'
     $env:UE_ROOT = $ue
     if ($Phase -eq 'P2') { Invoke-UETestP2 $py $exec; return }
@@ -690,9 +714,9 @@ function Invoke-Bench {
 
     if ($WithUE) {
         $ue = Find-UERoot $rt.Cfg
-        if (-not $ue) { throw '未找到 UE 5.8' }
+        if (-not $ue) { throw "未找到 UE $(Get-UEVersion)" }
         $env:UE_ROOT = $ue
-        $py = Join-Path $ue 'Engine\Binaries\ThirdParty\Python3\Win64\python.exe'
+        $py = Get-UEPython $ue
         $exec = Join-Path $RepoRoot 'scripts\ue_exec.py'
         $status = Join-Path $RepoRoot 'ue\ArtFlowDemo\Saved\ArtFlow\bench_import.json'
         if (Test-Path $status) { Remove-Item $status -Force }

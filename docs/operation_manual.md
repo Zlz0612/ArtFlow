@@ -17,7 +17,7 @@
    ```
 
 4. 浏览器打开 `http://127.0.0.1:8765/health`，看到 `"status":"ok"` 即正常。
-5. 用 UE 5.8 打开 `ue\ArtFlowDemo\ArtFlowDemo.uproject`。
+5. 用当前分支对应的 UE 版本打开 `ue\ArtFlowDemo\ArtFlowDemo.uproject`。
 6. 菜单 **Tools → ArtFlow：概念图 / 贴图生成** 打开面板，停靠在视口右侧。
 
 **先分清面板里的两块**
@@ -175,4 +175,4 @@
 | 贴图上铺满重复的小物体 | ② 里写了物体，改写成表面材质；要画物体用 ① |
 | 底模显示「未下载」 | 执行 `.\scripts\Run-ArtFlow.ps1 -Mode Models` |
 | 出图慢了几倍以上 | 显存被占。关掉其他编辑器和大程序；仍慢就 `-Mode Stop` 再 `-Mode Run` |
-| `-Mode UETest` 报「未找到 UE 5.8」 | 在 `.env` 里填 `UE_ROOT=<UE 5.8 安装目录>`，本机是 `G:\EPIC\UE_5.8` |
+| `-Mode UETest` 报「未找到 UE 5.x」 | 在 `.env` 里填 `UE_ROOT=<对应版本的安装目录>`，本机是 `G:\EPIC\UE_5.8`、`G:\EPIC\UE_5.9` |

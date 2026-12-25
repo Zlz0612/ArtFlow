@@ -1,6 +1,6 @@
 """开发期：在开着的编辑器里热重载 ArtFlow 的 Agent 工具（改完 artflow/toolsets 下的代码后用）。
 
-执行环境：编辑器内（通过 scripts/ue_exec.py 发进去）：
+执行环境：编辑器内（通过 scripts/ue_exec.py 发进去；5.9 的路径是 Python3\\3.13\\Win64）：
     & "$env:UE_ROOT\\Engine\\Binaries\\ThirdParty\\Python3\\Win64\\python.exe" scripts\\ue_exec.py -f scripts\\ue_reload_toolsets.py
 
 为什么不能直接 importlib.reload：Toolset 是 uclass，重复定义后注册表里会留下指向旧类的条目，

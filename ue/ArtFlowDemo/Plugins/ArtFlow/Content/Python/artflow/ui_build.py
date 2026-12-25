@@ -1,7 +1,7 @@
 """声明式重建 ArtFlow 的 6 个 EUW 面板（布局 + 样式写进资产）。
 
 为什么用脚本建：EUW 是二进制 .uasset，手工在 UMG 设计器里拖控件既难复现也难审查。这里用一份 Python
-描述面板结构，通过编辑器自带的 UMGToolSet（Unreal MCP 用的同一套 C++ 接口）逐个加控件、设样式，
+描述面板结构，通过编辑器自带的 UMG 编辑接口（Unreal MCP 用的同一套，版本差异见 compat.py）逐个加控件、设样式，
 编译并保存。控件名与各面板脚本（ui.py / ui_concept.py / ...）顶部约定的一致，逻辑代码不用改。
 
 用法（编辑器 Output Log，或 scripts/ue_exec.py）：
@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import unreal
 
+from . import compat
 from . import ui_style as S
 
 FOLDER = "/ArtFlow/UI"
@@ -368,7 +369,7 @@ def _apply_slot(slot, spec: dict) -> None:
 class _Builder:
     def __init__(self, bp):
         self.bp = bp
-        self.tool = unreal.get_default_object(unreal.UMGToolSet)
+        self.umg = compat.umg()
         self.counter = 0
 
     def add(self, node: N, parent) -> None:
@@ -376,13 +377,13 @@ class _Builder:
         if not named:
             self.counter += 1
             node.name = f"_{node.cls.__name__}{self.counter}"
-        info = self.tool.call_method("AddWidget", (self.bp, node.cls.static_class(), node.name, parent, -1))
+        info = self.umg.add_widget(self.bp, node.cls, node.name, parent)
         w = info.get_editor_property("widget")
         if w is None:
             raise RuntimeError(f"[ArtFlow] 加控件失败：{node.name}（{node.cls.__name__}）")
         if str(w.get_name()) != node.name:
             raise RuntimeError(f"[ArtFlow] 控件名冲突：想要 {node.name}，实际 {w.get_name()}")
-        self.tool.call_method("ToggleWidgetAsVariable", (self.bp, w, named))
+        self.umg.set_is_variable(self.bp, w, named)
         if node.init:
             node.init(w)
         _apply_slot(info.get_editor_property("slot"), node.slot)
@@ -393,9 +394,8 @@ class _Builder:
 def _load_or_create(name: str, folder: str):
     path = f"{folder}/EUW_ArtFlow_{name}"
     bp = unreal.load_asset(path) if unreal.EditorAssetLibrary.does_asset_exist(path) else None
-    tool = unreal.get_default_object(unreal.UMGToolSet)
     if bp is None:
-        bp = tool.call_method("CreateWidgetBlueprint", (folder, f"EUW_ArtFlow_{name}", unreal.EditorUtilityWidget.static_class()))
+        bp = compat.umg().create_blueprint(folder, f"EUW_ArtFlow_{name}", unreal.EditorUtilityWidget)
         if bp is None:
             raise RuntimeError(f"[ArtFlow] 创建 {path} 失败")
     return bp, path
@@ -404,14 +404,12 @@ def _load_or_create(name: str, folder: str):
 def build(name: str, folder: str = FOLDER, save: bool = True) -> str:
     """重建一个面板，返回资产路径。"""
     bp, path = _load_or_create(name, folder)
-    tool = unreal.get_default_object(unreal.UMGToolSet)
-    tree = tool.call_method("GetWidgets", (bp,))
-    widgets = list(tree.get_editor_property("widgets"))
+    umg = compat.umg()
+    widgets = umg.get_widgets(bp)
     if widgets:   # 第一个就是根；删根即删整棵树
-        tool.call_method("RemoveWidget", (bp, widgets[0].get_editor_property("widget")))
+        umg.remove_widget(bp, widgets[0].get_editor_property("widget"))
     _Builder(bp).add(SPECS[name](), None)
-    ok = tool.call_method("CompileWidgetBlueprint", (bp,))
-    if ok is False:
+    if not umg.compile(bp):
         raise RuntimeError(f"[ArtFlow] 编译 {path} 失败")
     if save:
         unreal.EditorAssetLibrary.save_asset(path, only_if_is_dirty=False)

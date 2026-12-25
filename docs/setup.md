@@ -4,7 +4,7 @@
 
 AI 美术工具最常见的落地障碍不是模型本身，而是「在我电脑上能跑」：
 CUDA / PyTorch / ComfyUI 插件版本互相打架，模型几十 GB 到处拷，美术同学的机器显存各不相同。
-P0 要做到的是：**任何一台装了 Docker Desktop + NVIDIA 驱动 + UE 5.8 的 Windows 机器，五条命令就能把整条管线拉起来**，并且按显存自动选择合适的模型。
+P0 要做到的是：**任何一台装了 Docker Desktop + NVIDIA 驱动 + UE 5.8 / 5.9 的 Windows 机器，五条命令就能把整条管线拉起来**，并且按显存自动选择合适的模型。
 
 ## 2. 为什么这样设计
 
@@ -37,7 +37,7 @@ WSL bash 下对应：`scripts/run.sh doctor|build|models|run|smoke|stop|logs`（
 
 ### 新机器上手
 
-1. 安装 Docker Desktop（WSL2 后端）、NVIDIA 驱动、Git + Git LFS、UE 5.8（Epic Launcher）。
+1. 安装 Docker Desktop（WSL2 后端）、NVIDIA 驱动、Git + Git LFS、UE 5.8（`ue5.8` 分支）或 5.9（`ue5.9` 分支），见 [engine_versions.md](engine_versions.md)。
 2. `git clone` 仓库。
 3. 第一次运行任一模式会从 `.env.example` 生成 `.env`：改 `ARTFLOW_MACHINE`（如 `home`）和 `EXCHANGE_DIR`。
 4. 依次 Doctor → Build → Models → Smoke。

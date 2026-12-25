@@ -1,6 +1,6 @@
 # NS_ArtFlow_SubUV_Template：自动创建与手动兜底
 
-正常情况下**不用手动建**。第一次导入特效（或在编辑器 Python 里运行 `from artflow.vfx import niagara; niagara.ensure_template()`）时，ArtFlow 会通过 UE 5.8 的 Toolset Registry（`NiagaraToolsets.NiagaraToolset_System`）用代码搭好模板。2026-12-08 在 UE 5.8 上实测：10 个 User 参数全部绑定，堆栈 0 Error 0 Warning（3 条 Info 是默认系统的版本升级提示，可忽略）。
+正常情况下**不用手动建**。第一次导入特效（或在编辑器 Python 里运行 `from artflow.vfx import niagara; niagara.ensure_template()`）时，ArtFlow 会通过 UE（5.8 / 5.9）的 Toolset Registry（`NiagaraToolsets.NiagaraToolset_System`）用代码搭好模板。2026-12-08 在 UE 5.8 上实测：10 个 User 参数全部绑定，堆栈 0 Error 0 Warning（3 条 Info 是默认系统的版本升级提示，可忽略）。
 
 下面两种情况才需要手动建：
 

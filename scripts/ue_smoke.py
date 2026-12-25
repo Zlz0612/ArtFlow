@@ -1,6 +1,6 @@
 """UE 侧冒烟：在无头编辑器（UnrealEditor-Cmd -run=pythonscript）里执行。
 
-执行环境：UE 5.8 内置 Python。只用标准库和 unreal 模块。
+执行环境：UE 内置 Python。只用标准库和 unreal 模块。
 结果写到 <工程>/Saved/ArtFlow/ue_smoke.json，由 Run-ArtFlow.ps1 -Mode Smoke -WithUE 读取。
 """
 

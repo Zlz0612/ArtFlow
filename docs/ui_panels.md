@@ -37,7 +37,7 @@
 
 ## 3. 重建面板
 
-布局写在 `ui_build.py` 里的 `spec_*()` 函数中，是一棵声明式的控件树（`card` / `field` / `pair` / `actions` / `status_bar` …）。构建时通过编辑器自带的 `UMGToolSet`（Unreal MCP 用的同一套 C++ 接口，Python 里用 `call_method` 调用）删掉旧树、逐个加控件、设样式，然后编译并保存。
+布局写在 `ui_build.py` 里的 `spec_*()` 函数中，是一棵声明式的控件树（`card` / `field` / `pair` / `actions` / `status_bar` …）。构建时通过编辑器自带的 UMG 编辑接口（Unreal MCP 用的同一套；5.8 是 `UMGToolSet`，5.9 是 `WidgetBlueprintEditorSubsystem`，由 `compat.umg()` 统一）删掉旧树、逐个加控件、设样式，然后编译并保存。
 
 ```python
 # 容器内 / Output Log 均可；先关掉要重建的面板标签页
@@ -46,7 +46,7 @@ ui_build.build_all()                                   # 重建 6 个面板
 ui_build.build("Concept", folder="/Game/ArtFlowScratch")   # 建到别处试样式，不影响正式面板
 ```
 
-PowerShell（Windows），编辑器开着时：
+PowerShell（Windows），编辑器开着时（5.9 把路径里的 `Python3\Win64` 换成 `Python3\3.13\Win64`）：
 
 ```powershell
 & "$env:UE_ROOT\Engine\Binaries\ThirdParty\Python3\Win64\python.exe" scripts\ue_exec.py -c "from artflow import ui_build; ui_build.build_all()"
