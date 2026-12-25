@@ -48,7 +48,12 @@ def spawn_panel(asset_path: str):
     if isinstance(bp, unreal.EditorUtilityWidgetBlueprint):   # 手动在 Content Browser 里建的 EUW
         widget = sub.spawn_and_register_tab(bp)
     else:   # 由 Unreal MCP（UMGToolSet）建的是「父类为 EditorUtilityWidget 的普通 Widget Blueprint」
-        widget = sub.spawn_and_register_tab_generated_class(unreal.EditorAssetLibrary.load_blueprint_class(asset_path))
+        cls = unreal.EditorAssetLibrary.load_blueprint_class(asset_path)
+        widget = sub.spawn_and_register_tab_generated_class(cls)
+        if widget is None and sub.close_tab_by_id(f"{cls.get_path_name()}_ActiveTab"):
+            # 新建 / 切换关卡时引擎会清空面板内容（EditorUtilitySubsystem::OnMapChanged），标签页却留着占位，
+            # 再打开只会找到这个空壳并返回 None。关掉空壳再开一次。
+            widget = sub.spawn_and_register_tab_generated_class(cls)
     if widget is None:
         raise RuntimeError(f"打开面板失败：{asset_path}")
     return widget
