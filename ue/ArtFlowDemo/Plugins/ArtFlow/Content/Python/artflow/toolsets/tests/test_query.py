@@ -31,8 +31,12 @@ class QueryToolsTest(ArtFlowToolTestCase):
             Q.find_assets("/Game/NoSuchFolder_xyz")
 
     def test_get_asset_info(self):
-        # 依赖信息来自资产注册表，只有存过盘的资产才有；用 P1 的合规样例
-        mi = unreal.load_asset("/Game/ArtFlow/Tests/Validation/Compliant/MI_Good")
+        # 磁盘大小和依赖信息只有存过盘的资产才有，先把夹具里的材质和 MI 存盘（tearDown 时整个目录会删掉）
+        mi = self.fx["mis"][0]
+        for asset in (self.fx["material"], mi):
+            self.assertTrue(unreal.EditorAssetLibrary.save_loaded_asset(asset, only_if_is_dirty=False))
+        folder = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_content_dir()) + "ArtFlow/Tests/Agent/"
+        unreal.AssetRegistryHelpers.get_asset_registry().scan_modified_asset_files([f"{folder}{mi.get_name()}.uasset"])
         info = Q.get_asset_info(mi)
         self.assertEqual(info.asset_class, "MaterialInstanceConstant")
         self.assertGreater(info.disk_size_kb, 0)
